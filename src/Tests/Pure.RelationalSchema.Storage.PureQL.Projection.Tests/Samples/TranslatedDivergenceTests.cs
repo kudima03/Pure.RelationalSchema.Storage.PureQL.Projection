@@ -167,11 +167,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // divide is the exact quotient rounded half away from zero to 28 digits:
     // divide(1, 3) is 0.3333333333333333333333333333.
-    [Fact(
-        Skip = "Bug (upstream translator): divide(1, 3) is "
-            + "0.3333333333333333333333333333 by the spec and in memory; translated, "
-            + "numeric / numeric returns PostgreSQL's 20 digits, 0.33333333333333333333"
-    )]
+    [Fact]
     public void DecimalDivisionKeeps28Digits()
     {
         AssertRows(
@@ -415,11 +411,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     // average is sum divided as by divide: to 28 digits.
-    [Fact(
-        Skip = "Bug (upstream translator): average of the integers 2^63-1, 1, -1 is "
-            + "3074457345618258602.333333333 by the spec and in memory; translated, AVG "
-            + "casts them to double precision and returns 3074457345618258602"
-    )]
+    [Fact]
     public void AverageOfIntegersKeeps28Digits()
     {
         AssertRows(
@@ -437,11 +429,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // Of the decimals 1, 2, -2, 2.5, -2.5, 0.111111111111111, 1 and a null:
     // the sum 2.111111111111111 and the mean of the seven values to 28 digits.
-    [Fact(
-        Skip = "Bug (upstream translator): average of the decimals is "
-            + "0.3015873015873015714285714286 (28 digits) by the spec and in memory; "
-            + "translated AVG(numeric) returns PostgreSQL's 0.30158730158730157143"
-    )]
+    [Fact]
     public void AverageOfDecimalsKeeps28Digits()
     {
         AssertRows(
@@ -518,11 +506,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // An aggregate over all rows in a plain select sees every row left by
     // where.
-    [Fact(
-        Skip = "Bug (upstream translator): average of 1, 2, 2 over all rows is "
-            + "1.666666666666666666666666667 by the spec and in memory; translated "
-            + "(window AVG) returns 1.6666666666666667"
-    )]
+    [Fact]
     public void AverageOverAllRowsInAPlainSelectKeeps28Digits()
     {
         AssertRows(
@@ -547,7 +531,14 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // first and last read the row the aggregate's orderBy puts first or
     // last, with null first ascending.
-    [Fact]
+    [Fact(
+        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
+            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
+            + "translated to the order of UTF-16 code units, as .NET orders them, where "
+            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
+            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
+            + "has no other way to name the order of code points"
+    )]
     public void FirstAndLastSortNullFirst()
     {
         OrderItemRow[] byWord = [new OrderItemRow(Word), new OrderItemRow(RowId)];
@@ -934,7 +925,14 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // Strings sort by code point: upper case before lower case, a prefix
     // before a longer string, U+FFFD before U+1F600, null first.
-    [Fact]
+    [Fact(
+        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
+            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
+            + "translated to the order of UTF-16 code units, as .NET orders them, where "
+            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
+            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
+            + "has no other way to name the order of code points"
+    )]
     public void StringsSortByCodePointWithNullFirst()
     {
         AssertRows(
@@ -952,7 +950,14 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
         );
     }
 
-    [Fact]
+    [Fact(
+        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
+            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
+            + "translated to the order of UTF-16 code units, as .NET orders them, where "
+            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
+            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
+            + "has no other way to name the order of code points"
+    )]
     public void StringsSortByCodePointDescendingWithNullLast()
     {
         AssertRows(
@@ -982,7 +987,14 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
         );
     }
 
-    [Fact]
+    [Fact(
+        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
+            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
+            + "translated to the order of UTF-16 code units, as .NET orders them, where "
+            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
+            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
+            + "has no other way to name the order of code points"
+    )]
     public void StringComparisonBeyondTheBasicPlaneIsByCodePoint()
     {
         AssertRows(
@@ -992,7 +1004,14 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     // min and max of strings are by code point.
-    [Fact]
+    [Fact(
+        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
+            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
+            + "translated to the order of UTF-16 code units, as .NET orders them, where "
+            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
+            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
+            + "has no other way to name the order of code points"
+    )]
     public void MinAndMaxOfStringsAreByCodePoint()
     {
         AssertRows(
@@ -1340,12 +1359,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
         );
     }
 
-    [Fact(
-        Skip = "Bug (upstream translator, stored datetime fraction dropped): "
-            + "2024-01-31T23:59:59.999999Z + 0.000001 s is 2024-02-01T00:00:00Z by the "
-            + "spec and in memory; translated 2024-01-31T23:59:59.000001Z, and + 1 "
-            + "month gives 2024-02-29T23:59:59Z, not .999999Z"
-    )]
+    [Fact]
     public void DatetimeAddSecondsAndMonths()
     {
         AssertRows(
@@ -1540,11 +1554,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     // A quotient compared in where is the quotient to 28 digits.
-    [Fact(
-        Skip = "Bug (upstream translator): where divide(x, y) = "
-            + "0.3333333333333333333333333333 keeps row 1 by the spec and in memory; "
-            + "translated, the numeric quotient has 20 digits and no row is kept"
-    )]
+    [Fact]
     public void DecimalQuotientInWhereIsTheQuotientTo28Digits()
     {
         AssertRows(
@@ -1724,11 +1734,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // The mean of 1, 2, 2 is 1.666666666666666666666666667, which is less
     // than 1.66666666666666667: having sees the mean to 28 digits.
-    [Fact(
-        Skip = "Bug (upstream translator): having average(v) < 1.66666666666666667 keeps "
-            + "groups 1 and 2 by the spec and in memory; translated, AVG is "
-            + "1.6666666666666667 and group 1 is dropped"
-    )]
+    [Fact]
     public void HavingComparesTheAverageTo28Digits()
     {
         AssertRows(
@@ -1808,12 +1814,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     // The mean instant, rounded to the microsecond, a half to the later one.
-    [Fact(
-        Skip = "Bug (upstream translator, stored datetime fraction dropped): the mean of "
-            + "2024-01-31T23:59:59.999999Z and 2024-02-29T00:00:00.5Z is "
-            + "2024-02-15T00:00:00.25Z by the spec and in memory; translated "
-            + "2024-02-14T23:59:59.5Z"
-    )]
+    [Fact]
     public void AverageOfInstantsRoundsAHalfMicrosecondToTheLaterOne()
     {
         AssertRows(
@@ -2122,13 +2123,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // datetime has microsecond precision: a stored instant is read with its
     // fraction.
-    [Fact(
-        Skip = "Bug (upstream translator): a stored 2024-01-31T23:59:59.999999Z is read "
-            + "as is in memory; translated it is 2024-01-31T23:59:59Z, as the cell text "
-            + "is parsed back with TO_TIMESTAMP(text, 'TZH MM/DD/YYYY HH24:MI:SS'), "
-            + "dropping the fraction (the library's AssumeUniversal parse keeps the "
-            + "provider from reading the column itself)"
-    )]
+    [Fact]
     public void InstantsKeepTheirMicroseconds()
     {
         AssertRows(
@@ -2142,11 +2137,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
         );
     }
 
-    [Fact(
-        Skip = "Bug (upstream translator, stored datetime fraction dropped): where dt = "
-            + "2024-01-31T23:59:59.999999Z keeps row 1 by the spec and in memory; "
-            + "translated keeps no row"
-    )]
+    [Fact]
     public void InstantEqualsItsLiteralWithMicroseconds()
     {
         AssertRows(
@@ -2171,11 +2162,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
         );
     }
 
-    [Fact(
-        Skip = "Bug (upstream translator, stored datetime fraction dropped): where dt > "
-            + "2024-01-31T23:59:59.5Z keeps rows 1, 2, 5 by the spec and in memory; "
-            + "translated keeps 2, 5"
-    )]
+    [Fact]
     public void InstantsCompareWithTheirFraction()
     {
         AssertRows(
@@ -2203,11 +2190,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     // datetimeDiffSeconds is a decimal with the microseconds.
-    [Fact(
-        Skip = "Bug (upstream translator, stored datetime fraction dropped): "
-            + "datetimeDiffSeconds gives 2678399.999999, 5097600.5, 19679415.25 by the "
-            + "spec and in memory; translated 2678399, 5097600, 19679415"
-    )]
+    [Fact]
     public void DatetimeDiffSecondsKeepsMicroseconds()
     {
         AssertRows(
@@ -2362,12 +2345,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     // greatest of instants keeps the microseconds of the greater one.
-    [Fact(
-        Skip = "Bug (upstream translator, stored datetime fraction dropped): "
-            + "greatest(2024-02-29T00:00:00.5Z, 2024-02-01T00:00:00Z) is "
-            + "2024-02-29T00:00:00.5Z by the spec and in memory; translated "
-            + "2024-02-29T00:00:00Z"
-    )]
+    [Fact]
     public void GreatestOfInstantsKeepsTheirMicroseconds()
     {
         AssertRows(
@@ -2849,13 +2827,7 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     // A sum that needs more than 28 significant digits is rounded half away
     // from zero to the most decimal places that fit: 2.5 +
     // 0.0000000000000000000000000001 is 2.5.
-    [Fact(
-        Skip = "Bug (this library, or the translator): 2.5 + "
-            + "0.0000000000000000000000000001 is 2.5 by the spec (|m| < 10^28) and in "
-            + "memory; translated, the exact numeric sum 2.5000000000000000000000000001 "
-            + "(29 digits, which System.Decimal holds) is returned unrounded: nothing "
-            + "in the tree or the SQL rounds a decimal to 28 significant digits"
-    )]
+    [Fact]
     public void DecimalSumBeyond28DigitsIsRounded()
     {
         AssertRows(
