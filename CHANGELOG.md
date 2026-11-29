@@ -52,18 +52,17 @@ suite (#291):
 ### Changed
 
 - Tests run the samples over PostgreSQL with
-  `Pure.RelationalSchema.Storage.PostgreSQL.Querying` 0.1.0-preview.0.12.1
+  `Pure.RelationalSchema.Storage.PostgreSQL.Querying` 0.1.0-preview.0.13.0
   and its translator, `Linq.Expressions.Translation.PostgreSql`
-  0.1.0-preview.0.10.2 (was 0.1.0-preview.0.12.0 and 0.1.0-preview.0.10.0).
+  0.1.0-preview.0.11.0 (was 0.1.0-preview.0.12.0 and 0.1.0-preview.0.10.0).
   A decimal quotient and average now keep the digits of `System.Decimal` and
   a stored datetime its fraction of a second, so 13 tests of
-  `TranslatedDivergenceTests` are no longer skipped. The translator now
-  orders `StringComparer.Ordinal` by UTF-16 code unit, writes the operands
-  of a decimal quotient twice and leaves a product exact: five tests of the
-  order of strings beyond U+FFFF are skipped, the sample
-  `RoundOfAddNestedThirtyLevelsDeepQuery` (thirty nested quotients, 2^30
-  copies) and `NestedAndFlatOperatorsQuery` (a value no `System.Decimal`
-  holds) are left out of the translated theories, and
+  `TranslatedDivergenceTests` are no longer skipped, and every sample still
+  runs. The translator now orders `StringComparer.Ordinal` by UTF-16 code
+  unit, as .NET does, and names the order of code points
+  `PostgreSqlCollation.C`, which this library's tree does not hold: five
+  tests of the order of strings beyond U+FFFF are skipped. A product that no
+  quotient is part of is left exact, so
   `DecimalProductIsRoundedTo28DecimalPlaces` stays skipped.
 
 ## [0.1.0-preview.7.0.1] — 2026-11-25

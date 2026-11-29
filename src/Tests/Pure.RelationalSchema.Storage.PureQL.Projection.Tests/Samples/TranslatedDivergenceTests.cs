@@ -211,10 +211,11 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     // 0.012345679012345654320987654321, which becomes
     // 0.0123456790123456543209876543.
     [Fact(
-        Skip = "Bug (upstream translator/provider): 0.111111111111111 x "
-            + "0.111111111111111 is 0.0123456790123456543209876543 by the spec and in "
-            + "memory; translated, the exact numeric product has 30 places and reading "
-            + "it throws OverflowException"
+        Skip = "Gap (translator 0.1.0-preview.0.11.0, its issue #159): "
+            + "0.111111111111111 x 0.111111111111111 is "
+            + "0.0123456790123456543209876543 by the spec and in memory; translated, a "
+            + "product that no quotient is part of is left an exact numeric, here of 30 "
+            + "places, and reading it throws OverflowException"
     )]
     public void DecimalProductIsRoundedTo28DecimalPlaces()
     {
@@ -532,12 +533,13 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     // first and last read the row the aggregate's orderBy puts first or
     // last, with null first ascending.
     [Fact(
-        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
-            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
-            + "translated to the order of UTF-16 code units, as .NET orders them, where "
-            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
-            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
-            + "has no other way to name the order of code points"
+        Skip = "Gap (translator 0.1.0-preview.0.10.1 or later): StringComparer.Ordinal "
+            + "and CompareOrdinal, which the tree names, are translated to the order of "
+            + "UTF-16 code units, as .NET orders them, where the specification orders "
+            + "code points; translated, U+1F600 sorts before U+FFFD. The translator "
+            + "names the order of code points PostgreSqlCollation.C since "
+            + "0.1.0-preview.0.11.0 (its issue #160): the tree is to be rewritten to it "
+            + "by Pure.RelationalSchema.Storage.PureQL.Projection.PostgreSQL"
     )]
     public void FirstAndLastSortNullFirst()
     {
@@ -926,12 +928,13 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     // Strings sort by code point: upper case before lower case, a prefix
     // before a longer string, U+FFFD before U+1F600, null first.
     [Fact(
-        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
-            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
-            + "translated to the order of UTF-16 code units, as .NET orders them, where "
-            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
-            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
-            + "has no other way to name the order of code points"
+        Skip = "Gap (translator 0.1.0-preview.0.10.1 or later): StringComparer.Ordinal "
+            + "and CompareOrdinal, which the tree names, are translated to the order of "
+            + "UTF-16 code units, as .NET orders them, where the specification orders "
+            + "code points; translated, U+1F600 sorts before U+FFFD. The translator "
+            + "names the order of code points PostgreSqlCollation.C since "
+            + "0.1.0-preview.0.11.0 (its issue #160): the tree is to be rewritten to it "
+            + "by Pure.RelationalSchema.Storage.PureQL.Projection.PostgreSQL"
     )]
     public void StringsSortByCodePointWithNullFirst()
     {
@@ -951,12 +954,13 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     [Fact(
-        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
-            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
-            + "translated to the order of UTF-16 code units, as .NET orders them, where "
-            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
-            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
-            + "has no other way to name the order of code points"
+        Skip = "Gap (translator 0.1.0-preview.0.10.1 or later): StringComparer.Ordinal "
+            + "and CompareOrdinal, which the tree names, are translated to the order of "
+            + "UTF-16 code units, as .NET orders them, where the specification orders "
+            + "code points; translated, U+1F600 sorts before U+FFFD. The translator "
+            + "names the order of code points PostgreSqlCollation.C since "
+            + "0.1.0-preview.0.11.0 (its issue #160): the tree is to be rewritten to it "
+            + "by Pure.RelationalSchema.Storage.PureQL.Projection.PostgreSQL"
     )]
     public void StringsSortByCodePointDescendingWithNullLast()
     {
@@ -988,12 +992,13 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
     }
 
     [Fact(
-        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
-            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
-            + "translated to the order of UTF-16 code units, as .NET orders them, where "
-            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
-            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
-            + "has no other way to name the order of code points"
+        Skip = "Gap (translator 0.1.0-preview.0.10.1 or later): StringComparer.Ordinal "
+            + "and CompareOrdinal, which the tree names, are translated to the order of "
+            + "UTF-16 code units, as .NET orders them, where the specification orders "
+            + "code points; translated, U+1F600 sorts before U+FFFD. The translator "
+            + "names the order of code points PostgreSqlCollation.C since "
+            + "0.1.0-preview.0.11.0 (its issue #160): the tree is to be rewritten to it "
+            + "by Pure.RelationalSchema.Storage.PureQL.Projection.PostgreSQL"
     )]
     public void StringComparisonBeyondTheBasicPlaneIsByCodePoint()
     {
@@ -1005,12 +1010,13 @@ public sealed class TranslatedDivergenceTests(DivergenceFixtures fixtures)
 
     // min and max of strings are by code point.
     [Fact(
-        Skip = "Gap (translator 0.1.0-preview.0.10.1, provider 0.1.0-preview.0.12.1): "
-            + "StringComparer.Ordinal and CompareOrdinal, which the tree names, are "
-            + "translated to the order of UTF-16 code units, as .NET orders them, where "
-            + "0.10.0 gave the order of code points (COLLATE \"C\"), the "
-            + "specification's; translated, U+1F600 sorts before U+FFFD, and the tree "
-            + "has no other way to name the order of code points"
+        Skip = "Gap (translator 0.1.0-preview.0.10.1 or later): StringComparer.Ordinal "
+            + "and CompareOrdinal, which the tree names, are translated to the order of "
+            + "UTF-16 code units, as .NET orders them, where the specification orders "
+            + "code points; translated, U+1F600 sorts before U+FFFD. The translator "
+            + "names the order of code points PostgreSqlCollation.C since "
+            + "0.1.0-preview.0.11.0 (its issue #160): the tree is to be rewritten to it "
+            + "by Pure.RelationalSchema.Storage.PureQL.Projection.PostgreSQL"
     )]
     public void MinAndMaxOfStringsAreByCodePoint()
     {

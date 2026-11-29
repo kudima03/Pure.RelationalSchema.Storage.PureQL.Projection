@@ -14,8 +14,8 @@ public sealed class TranslatedSampleTests(PostgreSqlDatabase database)
     private readonly PostgreSqlDatabase _database = database;
 
     // The samples Pure.RelationalSchema.Storage.PostgreSQL.Querying
-    // 0.1.0-preview.0.12.1 (translator Linq.Expressions.Translation.PostgreSql
-    // 0.1.0-preview.0.10.2) refuses with NotSupportedException, so that they
+    // 0.1.0-preview.0.13.0 (translator Linq.Expressions.Translation.PostgreSql
+    // 0.1.0-preview.0.11.0) refuses with NotSupportedException, so that they
     // run in memory: they hold a function or a query operator of this library
     // (a window, a recursion, the string, math, time, conversion and
     // statistics functions), the Min of uuids, which PostgreSQL orders
@@ -214,30 +214,8 @@ public sealed class TranslatedSampleTests(PostgreSqlDatabase database)
         "ZoneNameFormsQuery",
     ];
 
-    // The samples whose statement cannot be written or read since the
-    // translator computes a decimal quotient to the places of System.Decimal
-    // (0.1.0-preview.0.10.1, its issue #145), which 0.10.0 ran: they are left
-    // out until a release runs them again.
-    // - RoundOfAddNestedThirtyLevelsDeepQuery: a quotient is written with its
-    //   operands twice, so thirty quotients nested in each other are 2^30
-    //   copies, and writing the statement ends in OutOfMemoryException.
-    // - NestedAndFlatOperatorsQuery: a product of such quotients is an exact
-    //   numeric of more digits than a System.Decimal holds, and reading it
-    //   throws OverflowException.
-    internal static readonly HashSet<string> Unwritable =
-    [
-        "RoundOfAddNestedThirtyLevelsDeepQuery",
-    ];
-
-    internal static readonly HashSet<string> Unreadable = ["NestedAndFlatOperatorsQuery"];
-
     public static TheoryData<string> SamplesWithResult =>
-        [
-            .. Sample
-                .All.Where(sample => sample.Result is not null)
-                .Select(sample => sample.Name)
-                .Where(name => !Unwritable.Contains(name) && !Unreadable.Contains(name)),
-        ];
+        SampleCatalogueTests.SamplesWithResult;
 
     // Run through the provider of the stored tables: translated, or refused
     // with NotSupportedException and run in memory, as Execution says; a
@@ -283,23 +261,6 @@ public sealed class TranslatedSampleTests(PostgreSqlDatabase database)
         }
 
         AssertRan(name, actual);
-    }
-
-    // A sample left out for a value no System.Decimal holds still fails so:
-    // when a release reads it, this fails and the sample goes back.
-    [Fact]
-    public void SampleWhoseDecimalsDoNotFitFailsToBeRead()
-    {
-        Assert.All(
-            Unreadable,
-            name =>
-                Assert.Throws<OverflowException>(() =>
-                    new PureQLProjection(
-                        _database.Datasets,
-                        Sample.Named(name).Query
-                    ).ToList()
-                )
-        );
     }
 
     // The catalogue gives no result for a sample with parameters: over the

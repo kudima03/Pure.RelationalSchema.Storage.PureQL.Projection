@@ -41,15 +41,8 @@ public sealed class TranslatedFilteredSchemaTests(PostgreSqlDatabase database)
 
     private readonly PostgreSqlDatabase _database = database;
 
-    // Every sample but the one whose statement cannot be written
-    // (TranslatedSampleTests.Unwritable).
     public static TheoryData<string> SamplesWithResult =>
-        [
-            .. Sample
-                .All.Where(sample => sample.Result is not null)
-                .Select(sample => sample.Name)
-                .Where(name => !TranslatedSampleTests.Unwritable.Contains(name)),
-        ];
+        SampleCatalogueTests.SamplesWithResult;
 
     public static TheoryData<string> SamplesWithParameters =>
         SampleCatalogueTests.SamplesWithParameters;
