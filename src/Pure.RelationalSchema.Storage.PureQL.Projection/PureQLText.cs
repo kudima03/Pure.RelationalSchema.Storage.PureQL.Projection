@@ -47,24 +47,39 @@ public static class PureQLText
     // on its own.
     public static string RemoveDiacritics(string operand)
     {
-        StringBuilder? result = null;
-        int start = 0;
+        return Apart(operand, WithoutMarks);
+    }
 
-        for (int index = 0; index < operand.Length; index++)
-        {
-            if (IsNeverNormalized(operand, index))
-            {
-                result ??= new StringBuilder(operand.Length);
-                _ = result
-                    .Append(WithoutMarks(operand[start..index]))
-                    .Append(operand[index]);
-                start = index + 1;
-            }
-        }
+    // normalize: the operand in a normalization form of the Unicode Standard
+    // (Annex #15). A code point no form may hold (a surrogate without its
+    // pair, U+FFFE) has no decomposition and is kept where it is, with the
+    // text around it normalized on its own, where string.Normalize refuses
+    // the whole string.
+    public static string Normalize(string operand, NormalizationForm form)
+    {
+        return Apart(operand, text => text.Normalize(form));
+    }
 
-        return result is null
-            ? WithoutMarks(operand)
-            : result.Append(WithoutMarks(operand[start..])).ToString();
+    // contains: the code points of pattern occur in the operand as one run,
+    // so half a surrogate pair is not found in the pair: contains is
+    // position above 0. The empty pattern occurs in every string.
+    public static bool Contains(string operand, string pattern)
+    {
+        return pattern.Length == 0 || Occurrence(operand, pattern, 0) >= 0;
+    }
+
+    // startsWith: the operand begins with the code points of pattern.
+    public static bool StartsWith(string operand, string pattern)
+    {
+        return operand.StartsWith(pattern, StringComparison.Ordinal)
+            && !Utf16.SplitsPair(operand, pattern.Length);
+    }
+
+    // endsWith: the operand ends with the code points of pattern.
+    public static bool EndsWith(string operand, string pattern)
+    {
+        return operand.EndsWith(pattern, StringComparison.Ordinal)
+            && !Utf16.SplitsPair(operand, operand.Length - pattern.Length);
     }
 
     // trim: trimStart, then trimEnd of the result.
@@ -470,6 +485,28 @@ public static class PureQLText
 
     // Whether the code unit at index is a code point that normalization
     // refuses: a surrogate without its pair, or U+FFFE.
+    // The text with each run between the code points no normalization form
+    // may hold changed on its own, and those code points kept where they are.
+    private static string Apart(string operand, Func<string, string> changed)
+    {
+        StringBuilder? result = null;
+        int start = 0;
+
+        for (int index = 0; index < operand.Length; index++)
+        {
+            if (IsNeverNormalized(operand, index))
+            {
+                result ??= new StringBuilder(operand.Length);
+                _ = result.Append(changed(operand[start..index])).Append(operand[index]);
+                start = index + 1;
+            }
+        }
+
+        return result is null
+            ? changed(operand)
+            : result.Append(changed(operand[start..])).ToString();
+    }
+
     private static bool IsNeverNormalized(string text, int index)
     {
         return char.IsSurrogate(text[index])

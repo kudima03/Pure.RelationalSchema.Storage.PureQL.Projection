@@ -14,8 +14,8 @@ public sealed class TranslatedSampleTests(PostgreSqlDatabase database)
     private readonly PostgreSqlDatabase _database = database;
 
     // The samples Pure.RelationalSchema.Storage.PostgreSQL.Querying
-    // 0.1.0-preview.0.12.0 (translator Linq.Expressions.Translation.PostgreSql
-    // 0.1.0-preview.0.10.0) refuses with NotSupportedException, so that they
+    // 0.1.0-preview.0.13.0 (translator Linq.Expressions.Translation.PostgreSql
+    // 0.1.0-preview.0.11.0) refuses with NotSupportedException, so that they
     // run in memory: they hold a function or a query operator of this library
     // (a window, a recursion, the string, math, time, conversion and
     // statistics functions), the Min of uuids, which PostgreSQL orders

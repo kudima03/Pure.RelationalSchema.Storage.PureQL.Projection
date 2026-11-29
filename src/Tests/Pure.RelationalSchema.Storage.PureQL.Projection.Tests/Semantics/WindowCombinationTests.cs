@@ -325,11 +325,7 @@ public sealed class WindowCombinationTests
 
     // distinctBy keeps, of each user, the first row in the order of the
     // window function: the largest order, 4, 5, 6 and 7.
-    [Fact(
-        Skip = "Bug: a subquery read by in lists the column of the rows its distinctBy"
-            + " keeps (4, 5, 6, 7); the library drops distinctBy for a subquery read "
-            + "by in without pagination and lists every id (1 to 7)"
-    )]
+    [Fact]
     public void SubqueryReadByInKeepsTheFirstRowOfEachUserInTheOrderOfAWindowFunction()
     {
         Assert.Equal(
@@ -359,12 +355,7 @@ public sealed class WindowCombinationTests
         );
     }
 
-    [Fact(
-        Skip = "Bug: a subquery read by in lists the column of the rows its distinctBy"
-            + " keeps (4, 5, 6, 7); the library drops distinctBy for a subquery read "
-            + "by in without pagination and lists every id (1 to 7); not specific to "
-            + "windows"
-    )]
+    [Fact]
     public void SubqueryReadByInKeepsTheFirstRowOfEachUserInItsOrder()
     {
         Assert.Equal(
@@ -1647,12 +1638,7 @@ public sealed class WindowCombinationTests
     // The running sum of n is 2^63 - 1, then beyond 64 bits (an error), then
     // 2^63 - 2. Laziness: if evaluates only the branch it takes, so the sum
     // of the second row is never evaluated and nothing fails.
-    [Fact(
-        Skip = "Bug: Laziness says if evaluates only the branch it takes, so the sum "
-            + "of row 2 (beyond 64 bits) is never evaluated; the library computes "
-            + "every window value of every row before the select and throws "
-            + "OverflowException"
-    )]
+    [Fact]
     public void WindowSumInABranchThatIfDoesNotTakeIsNotEvaluated()
     {
         Assert.Equal(
@@ -1668,12 +1654,7 @@ public sealed class WindowCombinationTests
     }
 
     // Laziness: and stops at the first false condition.
-    [Fact(
-        Skip = "Bug: Laziness says and stops at the first false condition, so the sum "
-            + "of row 2 (beyond 64 bits) is never evaluated; the library computes "
-            + "every window value of every row before the select and throws "
-            + "OverflowException"
-    )]
+    [Fact]
     public void WindowSumAfterAFalseConditionOfAndIsNotEvaluated()
     {
         Assert.Equal(
@@ -1692,12 +1673,7 @@ public sealed class WindowCombinationTests
 
     // The default of previous is evaluated only in the first row, where if
     // takes the other branch, so its division by zero never happens.
-    [Fact(
-        Skip = "Bug: the default of previous is evaluated only where there is no row "
-            + "before (row 1) and if does not take that branch there (Laziness); the "
-            + "library evaluates previous with its default in every row and throws "
-            + "DivideByZeroException"
-    )]
+    [Fact]
     public void PreviousDefaultInABranchThatIfDoesNotTakeIsNotEvaluated()
     {
         PureQLProjection projection = new(

@@ -221,11 +221,7 @@ public sealed class StringOperatorEdgeTests
 
     // normalize: a noncharacter is a code point with no decomposition, so
     // every form keeps it; the text around it is normalized as usual.
-    [Theory(
-        Skip = "Bug: normalize of a string holding the noncharacter U+FFFE must keep it "
-            + "(Strings, normalize: Annex #15 forms); string.Normalize throws "
-            + "ArgumentException 'String contains invalid Unicode code points'"
-    )]
+    [Theory]
     [InlineData(NormalizationForm.NFC, "\x00E9\xFFFE\x00E9")]
     [InlineData(NormalizationForm.NFD, "e\x0301\xFFFEe\x0301")]
     [InlineData(NormalizationForm.NFKC, "\x00E9\xFFFE\x00E9")]
@@ -484,11 +480,7 @@ public sealed class StringOperatorEdgeTests
     // contains, startsWith and endsWith match code points. A half of a
     // surrogate pair is not a code point of the string the pair encodes, and
     // "greaterThan(position(s, p), 0) is contains(s, p)" (Strings, position).
-    [Fact(
-        Skip = "Bug: contains(\"a\U0001F600\", \"\\uDE00\") must be false like "
-            + "position (which gives 0; Strings: position > 0 is contains); "
-            + "contains and endsWith match UTF-16 code units and give true"
-    )]
+    [Fact]
     public void HalfASurrogatePairIsNotContainedInThePair()
     {
         string[] expected = ["False", "False", "False", "0"];

@@ -879,11 +879,7 @@ public sealed class InlineRowsEdgeTests
         );
     }
 
-    [Theory(
-        Skip = "Bug: spec (Parameters, Validation) requires a parameter value in"
-            + " the literal's one spelling; 1.50, 01.5, +01:00 and upper-case uuids"
-            + " are accepted"
-    )]
+    [Theory]
     [InlineData("decimal", "1.50")]
     [InlineData("decimal", "01.5")]
     [InlineData("datetime", "2024-01-01T00:00:00+01:00")]

@@ -260,20 +260,6 @@ public sealed class ParameterBindingTests
     }
 
     [Fact]
-    public void DatetimeTextWithAnOffsetIsTheInstantItDenotesInUtc()
-    {
-        PureQLProjection projection = Selecting(
-            new Dictionary<string, IParameter>
-            {
-                ["at"] = new TextParameter("datetime", "2024-01-01T03:00:00+03:00"),
-            },
-            new SelectItemProjection("at", new ParamDatetime("at"))
-        );
-
-        Assert.Equal("2024-01-01T00:00:00Z", ResultColumn.Texts(projection, "at")[0]);
-    }
-
-    [Fact]
     public void WhereReadsABoundParameterHeldAsACapturedVariable()
     {
         PureQLProjection projection = new(

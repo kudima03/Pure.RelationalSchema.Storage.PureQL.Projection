@@ -147,6 +147,7 @@ internal sealed class QueryValidator
         if (
             reads.Count != 1
             || Expressions(next)
+                .Concat(next.Joins.Select(join => join.On))
                 .SelectMany(expression => ModelNode.Nodes(expression, _ => true))
                 .OfType<ISubqueryColumn>()
                 .Any(column => column.Subquery == name)

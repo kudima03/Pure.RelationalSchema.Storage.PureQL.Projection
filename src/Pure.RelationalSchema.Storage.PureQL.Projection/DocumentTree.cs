@@ -99,6 +99,24 @@ internal sealed class DocumentTree(
         return query;
     }
 
+    // A subquery as the list of in, which reads one of its columns and only
+    // which values it holds: its order never counts, and neither does its
+    // distinctBy when that lists the column, since the rows it drops then
+    // hold no value the rows it keeps do not. Any other distinctBy decides
+    // which rows there are, so the subquery is built with it, as for a
+    // query that aggregates its rows.
+    public CompiledQuery Member(string name, string column)
+    {
+        return Subquery(
+            name,
+            _subqueries.GetValueOrDefault(name)
+                is PlainSubquery { Query: QueryClauses { DistinctBy: { Count: > 0 } kept } }
+            && !kept.Contains(column, StringComparer.Ordinal)
+                ? QueryUse.Aggregated
+                : QueryUse.Membership
+        );
+    }
+
     public KeyValuePair<ITable, IStoredTableDataSet> Table(string entity)
     {
         return _catalog.Table(entity);

@@ -287,11 +287,7 @@ public sealed class StatisticsEdgeTests
     // Validation: "A parameter value is written like a literal of its type:
     // one spelling"; a decimal literal has "no exponent, no leading zeros,
     // no trailing zeros in the fraction, no -0" (Types).
-    [Theory(
-        Skip = "Bug: a decimal parameter must be written in one spelling (Validation); "
-            + "ParameterValues parses 0.50, 1.0, .5, 00.5, 5e-1, +0.5, -0 with "
-            + "NumberStyles.Float and runs the query"
-    )]
+    [Theory]
     [InlineData("0.50")]
     [InlineData("1.0")]
     [InlineData(".5")]

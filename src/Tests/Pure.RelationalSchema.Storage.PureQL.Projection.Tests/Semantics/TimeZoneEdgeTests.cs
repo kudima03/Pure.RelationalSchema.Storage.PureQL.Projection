@@ -60,12 +60,7 @@ public sealed class TimeZoneEdgeTests
         );
     }
 
-    [Theory(
-        Skip = "Bug: spec says the local time is the instant shifted by the "
-            + "zone's offset, a whole number of seconds (Africa/Monrovia "
-            + "-0:44:30 until 1972; LMT); the library reads offsets through "
-            + "TimeZoneInfo, which rounds them to whole minutes"
-    )]
+    [Theory]
     [InlineData("asTime", "23:15:30")]
     [InlineData("minute", "15")]
     [InlineData("second", "30")]
@@ -106,12 +101,7 @@ public sealed class TimeZoneEdgeTests
         );
     }
 
-    [Theory(
-        Skip = "Bug: spec says the local time is the instant shifted by the "
-            + "zone's offset, a whole number of seconds (Africa/Monrovia "
-            + "-0:44:30 until 1972; LMT); the library reads offsets through "
-            + "TimeZoneInfo, which rounds them to whole minutes"
-    )]
+    [Theory]
     [InlineData("1970-01-01", "00:00:00", "1970-01-01T00:44:30Z")]
     [InlineData("1972-01-06", "23:59:59", "1972-01-07T00:44:29Z")]
     [InlineData("1972-01-07", "00:00:00", "1972-01-07T00:44:30Z")]
@@ -133,12 +123,7 @@ public sealed class TimeZoneEdgeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug: spec says the local time is the instant shifted by the "
-            + "zone's offset, a whole number of seconds (Africa/Monrovia "
-            + "-0:44:30 until 1972; LMT); the library reads offsets through "
-            + "TimeZoneInfo, which rounds them to whole minutes"
-    )]
+    [Fact]
     public void LocalDayThatStartedLateInAnOffsetOfSecondsStartsAtItsFirstInstant()
     {
         Assert.Equal(
@@ -154,12 +139,7 @@ public sealed class TimeZoneEdgeTests
 
     // Local mean time, the offset of a zone before standard time, is a
     // number of seconds too.
-    [Theory(
-        Skip = "Bug: spec says the local time is the instant shifted by the "
-            + "zone's offset, a whole number of seconds (Africa/Monrovia "
-            + "-0:44:30 until 1972; LMT); the library reads offsets through "
-            + "TimeZoneInfo, which rounds them to whole minutes"
-    )]
+    [Theory]
     [InlineData("1880-01-01T00:00:00Z", NewYork, "1879-12-31", "19:03:58")]
     [InlineData("1900-01-01T00:00:00Z", "Europe/Moscow", "1900-01-01", "02:30:17")]
     [InlineData("1900-01-01T00:00:00Z", "Asia/Kolkata", "1900-01-01", "05:21:10")]
@@ -334,12 +314,7 @@ public sealed class TimeZoneEdgeTests
     // Africa/Monrovia moved from -0:44:30 to UTC at 1972-01-07T00:44:30Z,
     // when its clocks read 1972-01-06 23:59:59 + 1 s: the local day
     // 1972-01-07 lasted 86400 - 2670 seconds.
-    [Fact(
-        Skip = "Bug: spec says the local time is the instant shifted by the "
-            + "zone's offset, a whole number of seconds (Africa/Monrovia "
-            + "-0:44:30 until 1972; LMT); the library reads offsets through "
-            + "TimeZoneInfo, which rounds them to whole minutes"
-    )]
+    [Fact]
     public void LocalDayThatAnOffsetOfSecondsShortenedLastsItsSeconds()
     {
         LiteralDate date = Date("1972-01-07");

@@ -6,21 +6,64 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+Deviations from specification `0.1.0-preview.3.0.0` found by its edge-case
+suite (#291):
+
+- A subquery with `distinctBy` read by `in` lost its `distinctBy` unless it
+  was paged, so `in` saw the rows `distinctBy` drops. It is now dropped only
+  when it lists the column `in` reads, where it changes nothing.
+- A window function under `if`, `coalesce`, `and` or `or` was computed for
+  every row, so an error in a branch that is not taken, or the `default` of
+  `previous` / `next` where it is not read, failed the query. It is computed
+  only for the rows that evaluate it.
+- `round(divide(x, nullIfEqual(y, 0)))`, and any `round` of a quotient
+  whose divisor is guarded, rounded the exact quotient once instead of the
+  quotient `divide` rounds to 28 digits.
+- `timeAddSeconds` of a large amount gave a wrong time or failed instead of
+  wrapping around midnight, and `datetimeAddSeconds` of about 58 456 years
+  wrapped its 64-bit ticks and returned a datetime instead of failing.
+- A zone's offset was read to the minute: local mean time and the few later
+  offsets of seconds (`Africa/Monrovia` until 1972, `Europe/Moscow` until
+  1919, …) are now read to the second, from the stretches of such offsets
+  of the IANA database compiled into the library.
+- The `next` of a recursive subquery that also read the subquery as the list
+  of `in` in a join's `on` was not rejected.
+- `normalize` of a string holding U+FFFE failed (`ArgumentException`), and
+  `contains` / `startsWith` / `endsWith` found half a surrogate pair in the
+  pair, in memory and in a folded constant.
+- A parameter value in another spelling than a literal's (`1.50`, `1e3`,
+  `+5`, `007`, `18:30`, a datetime with an offset, an upper-case uuid) was
+  bound, and a `decimal` of more than 28 decimal places was rounded: both
+  are now `ArgumentException`. An `integer` written `5.0` is 5. `True` /
+  `False`, a datetime without `Z` and a seventh digit of a second, which
+  `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters` writes, are
+  still read.
+- A `decimal` result a provider computed in 29 digits is rounded to the
+  specification's 28 when it is read back.
+
+### Added
+
+- `PureQLText.Normalize`, `Contains`, `StartsWith` and `EndsWith`: the
+  operators as the specification defines them, which a tree run in memory
+  computes where it names the `string` methods.
+
 ### Changed
 
 - Tests run the samples over PostgreSQL with
-  `Pure.RelationalSchema.Storage.PostgreSQL.Querying` 0.1.0-preview.0.12.0
+  `Pure.RelationalSchema.Storage.PostgreSQL.Querying` 0.1.0-preview.0.13.0
   and its translator, `Linq.Expressions.Translation.PostgreSql`
-  0.1.0-preview.0.10.0 (was 0.1.0-preview.0.10.0 with a direct reference to
-  the translator 0.1.0-preview.0.9.0, now dropped). The provider refuses 187
-  of the 386 samples (was 214): the 27 it now translates (`string.Join` of
-  `concatAll`, an ordered `FirstOrDefault` of `first` / `last`, dates from
-  parts, `greatest` / `least`, inline rows, …) return their expected result
-  in one SQL statement. `BlankValuesOfEveryTypeAsNullQuery` is no longer
-  skipped over PostgreSQL: the provider reads a stored time with its seconds
-  (kudima03/Pure.RelationalSchema.Storage.PostgreSQL.Querying#101). A sample
-  with parameters, which has no expected result, is compared over PostgreSQL
-  with its result over the same fixtures in memory.
+  0.1.0-preview.0.11.0 (was 0.1.0-preview.0.12.0 and 0.1.0-preview.0.10.0).
+  A decimal quotient and average now keep the digits of `System.Decimal` and
+  a stored datetime its fraction of a second, so 13 tests of
+  `TranslatedDivergenceTests` are no longer skipped, and every sample still
+  runs. The translator now orders `StringComparer.Ordinal` by UTF-16 code
+  unit, as .NET does, and names the order of code points
+  `PostgreSqlCollation.C`, which this library's tree does not hold: five
+  tests of the order of strings beyond U+FFFF are skipped. A product that no
+  quotient is part of is left exact, so
+  `DecimalProductIsRoundedTo28DecimalPlaces` stays skipped.
 
 ## [0.1.0-preview.7.0.1] — 2026-11-25
 

@@ -208,12 +208,7 @@ public sealed class PureQLTimeEdgeTests
     // UTC that the database gives the zone at that instant"; "an offset from
     // UTC is a whole number of seconds" (Time zones). Africa/Monrovia was
     // 0:44:30 behind UTC until 1972-01-07T00:44:30Z.
-    [Fact(
-        Skip = "Bug: spec says the local time is the instant shifted by the "
-            + "zone's offset, a whole number of seconds; Africa/Monrovia "
-            + "-0:44:30 gives LocalTime(1970-01-01T00:00:00Z) = 23:16:00, not "
-            + "23:15:30 (TimeZoneInfo rounds offsets to minutes)"
-    )]
+    [Fact]
     public void OffsetOfSecondsShiftsTheLocalTimeBySeconds()
     {
         DateTime instant = Instant("1970-01-01T00:00:00Z");
