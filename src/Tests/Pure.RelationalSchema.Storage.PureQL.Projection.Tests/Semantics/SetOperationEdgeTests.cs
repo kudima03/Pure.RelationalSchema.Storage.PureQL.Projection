@@ -783,11 +783,7 @@ public sealed class SetOperationEdgeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug: a subquery with orderBy + distinctBy (no pagination) read by in"
-            + " drops distinctBy (QueryUse.Membership); spec keeps only the first row"
-            + " of each distinctBy group: ids 2, 4, 5, library gives 1..5"
-    )]
+    [Fact]
     public void ASubqueryWithDistinctByReadOnlyByInKeepsOnlyTheRowsItKeeps()
     {
         // distinctBy keeps, of the rows equal on n, the first by orderBy:
@@ -818,11 +814,7 @@ public sealed class SetOperationEdgeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug: a subquery with orderBy + distinctBy (no pagination) read by in"
-            + " drops distinctBy (QueryUse.Membership); spec keeps only the first row"
-            + " of each distinctBy group: ids 2, 4, 5, library gives 1..5"
-    )]
+    [Fact]
     public void AnInputThatReadsASubqueryWithDistinctByByInKeepsOnlyItsRows()
     {
         // The first input is the ids that are in u (2, 4, 5), the second

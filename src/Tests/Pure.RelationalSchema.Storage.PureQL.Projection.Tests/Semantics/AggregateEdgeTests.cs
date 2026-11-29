@@ -1494,11 +1494,7 @@ public sealed class AggregateEdgeTests
     // distinctBy "drops each row equal, on the listed columns ... to a row
     // before it": the subquery keeps the rows (a, 3) and (b, 5), so in over
     // its id column holds only for 3 and 5, as count over it says.
-    [Fact(
-        Skip = "Bug: in over a subquery with distinctBy and no pagination must see "
-            + "only the rows distinctBy keeps (ids 3, 5); QueryTree drops distinctBy "
-            + "for QueryUse.Membership, so every id 1-5 matches"
-    )]
+    [Fact]
     public void InOverADeduplicatedSubqueryReadsOnlyTheRowsItKeeps()
     {
         Subquery latest = new SubqueryQuery(

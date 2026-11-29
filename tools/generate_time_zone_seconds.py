@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Writes TimeZoneSeconds.cs: the stretches of time in which a time zone's
+offset from UTC is not a whole number of minutes, from the compiled files
+(TZif) of the system's IANA time zone database.
+
+    python3 generate_time_zone_seconds.py <time_zones.txt> <TimeZoneSeconds.cs>
+        [--zoneinfo DIRECTORY]
+
+System.TimeZoneInfo keeps an offset in whole minutes, so it gives local mean
+time and the few later offsets of seconds (0:44:30 behind UTC in
+Africa/Monrovia until 1972) to the minute; the interpreter reads those
+stretches from this table and every other offset from TimeZoneInfo.
+
+A file is read as RFC 9636 lays it out: the version 2 data block, whose
+transition times are 64 bits wide. Before its first transition a zone has the
+offset of its first local time type, and a stretch ends where the offset
+changes, whatever else (the abbreviation, the daylight saving flag) changes
+with it or without it.
+"""
+import argparse
+import struct
+
+
+def block(data, at, wide):
+    """The transitions and offsets of one data block, and where it ends."""
+    magic, version = data[at : at + 4], data[at + 4 : at + 5]
+    if magic != b"TZif":
+        raise SystemExit("not a TZif file")
+    isut, isstd, leap, times, types, chars = struct.unpack(
+        ">6l", data[at + 20 : at + 44]
+    )
+    at += 44
+    size = 8 if wide else 4
+    moments = struct.unpack(
+        f">{times}{'q' if wide else 'l'}", data[at : at + times * size]
+    )
+    at += times * size
+    indexes = data[at : at + times]
+    at += times
+    offsets = [
+        struct.unpack(">l", data[at + 6 * index : at + 6 * index + 4])[0]
+        for index in range(types)
+    ]
+    at += 6 * types + chars + leap * (size + 4) + isstd + isut
+    return version, moments, indexes, offsets, at
+
+
+def stretches(path):
+    """(start, end, offset) of every stretch of one offset, None for no end."""
+    with open(path, "rb") as file:
+        data = file.read()
+    version, _, _, _, at = block(data, 0, False)
+    if version == b"\0":
+        raise SystemExit(f"{path} is a version 1 file, without 64-bit times")
+    _, moments, indexes, offsets, _ = block(data, at, True)
+    found, start, current = [], None, offsets[0]
+    for moment, index in zip(moments, indexes):
+        if offsets[index] != current:
+            found.append((start, moment, current))
+            start, current = moment, offsets[index]
+    found.append((start, None, current))
+    return found
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("zones")
+    parser.add_argument("target")
+    parser.add_argument("--zoneinfo", default="/usr/share/zoneinfo")
+    arguments = parser.parse_args()
+
+    with open(arguments.zones, encoding="utf-8") as file:
+        names = [
+            line.strip() for line in file if line.strip() and not line.startswith("#")
+        ]
+    with open(f"{arguments.zoneinfo}/tzdata.zi", encoding="utf-8") as file:
+        release = file.readline().strip().removeprefix("# version ")
+
+    rows, count, zones, shortest = [], 0, 0, None
+    for name in names:
+        all_ = stretches(f"{arguments.zoneinfo}/{name}")
+        odd = [stretch for stretch in all_ if stretch[2] % 60]
+        for start, end, _ in all_:
+            if start is not None and end is not None:
+                length = end - start
+                if any(
+                    one[0] in (start, end) or one[1] in (start, end) for one in odd
+                ) and (shortest is None or length < shortest[0]):
+                    shortest = (length, name)
+        if any(end is None for _, end, _ in odd):
+            raise SystemExit(f"{name} still has an offset of seconds")
+        if odd:
+            triples = [
+                f"{'long.MinValue' if start is None else start}, {end}, {offset}"
+                for start, end, offset in odd
+            ]
+            row = f'            ["{name}"] = [{", ".join(triples)}],'
+            if len(row) <= 90:
+                rows.append(row)
+            else:
+                rows.append(f'            ["{name}"] =')
+                rows.append("            [")
+                rows += [f"                {triple}," for triple in triples]
+                rows.append("            ],")
+            count += len(odd)
+            zones += 1
+
+    out = [
+        "using System.Collections.Frozen;",
+        "",
+        "namespace Pure.RelationalSchema.Storage.PureQL.Projection;",
+        "",
+        "// The stretches of time in which a zone's offset from UTC is not a whole",
+        "// number of minutes, which System.TimeZoneInfo cannot hold: local mean",
+        "// time, and the few offsets of seconds kept after it. A zone has three",
+        "// numbers for each stretch: its first instant and the instant that ends",
+        "// it, in seconds since 1970-01-01T00:00:00Z, and its offset in seconds.",
+        f"// {count} stretches of {zones} zones, from release {release} of the IANA",
+        "// time zone database. Generated by tools/generate_time_zone_seconds.py:",
+        "// never edit it by hand.",
+        "internal static class TimeZoneSeconds",
+        "{",
+        "    public static FrozenDictionary<string, long[]> All { get; } =",
+        "        new Dictionary<string, long[]>",
+        "        {",
+    ]
+    out += rows
+    out += [
+        "        }.ToFrozenDictionary(StringComparer.Ordinal);",
+        "}",
+        "",
+    ]
+    with open(arguments.target, "w", encoding="utf-8", newline="\n") as file:
+        file.write("\n".join(out))
+    print(
+        f"{count} stretches of {zones} zones, release {release}; the shortest "
+        f"stretch at one of them lasts {shortest[0]} s ({shortest[1]})"
+    )
+
+
+if __name__ == "__main__":
+    main()

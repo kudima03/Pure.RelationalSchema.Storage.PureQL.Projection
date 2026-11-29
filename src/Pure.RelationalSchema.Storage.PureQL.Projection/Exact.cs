@@ -44,6 +44,17 @@ internal static class Exact
         return (bits[3] < 0 ? -mantissa : mantissa, scale);
     }
 
+    // A decimal as the specification holds it: itself within 28 digits, and
+    // one System.Decimal holds in 29 rounded half away from zero to 28.
+    public static decimal Rounded(decimal value)
+    {
+        (BigInteger mantissa, int scale) = Parts(value);
+
+        return BigInteger.Abs(mantissa) < Limit
+            ? value
+            : Rounded(mantissa, PowerOfTen(scale));
+    }
+
     // numerator / denominator, rounded half away from zero to the most
     // decimal places that fit a decimal.
     public static decimal Rounded(BigInteger numerator, BigInteger denominator)

@@ -48,12 +48,7 @@ public sealed class TemporalEdgeTests
     // "timeAddSeconds wraps around midnight" (Dates and times) whatever the
     // amount: the result is the operand plus the seconds modulo 86400. No
     // operand or result here is outside its range, so nothing may fail.
-    [Theory(
-        Skip = "Bug: spec says timeAddSeconds wraps any amount around midnight "
-            + "(00:00:00 + 1e12 s is 01:46:40); the library turns microseconds "
-            + "into 64-bit ticks unchecked (gives 20:10:29.0448384) or throws "
-            + "OverflowException for >= ~9.2e14 s"
-    )]
+    [Theory]
     [InlineData("00:00:00", "1000000000000", "01:46:40")]
     [InlineData("00:00:00", "-1000000000000", "22:13:20")]
     [InlineData("00:00:00", "1844674407370.955162", "05:36:10.955162")]
@@ -123,12 +118,7 @@ public sealed class TemporalEdgeTests
     // 1844674407370.955162 seconds are about 58 456 years: the result is
     // outside the years 0001–9999, an execution error (Execution errors).
     // 1844674407370955162 microseconds are 2^64 + 4 ticks of 100 ns.
-    [Theory(
-        Skip = "Bug: spec says a datetime outside 0001-9999 is an execution "
-            + "error; datetimeAddSeconds(2024-01-01T00:00:00Z, "
-            + "+-1844674407370.955162) wraps its 64-bit ticks and returns "
-            + "2024-01-01 +- 400 ns"
-    )]
+    [Theory]
     [InlineData("2024-01-01T00:00:00Z", "1844674407370.955162")]
     [InlineData("2024-01-01T00:00:00Z", "-1844674407370.955162")]
     public void DatetimeAddSecondsWhoseTicksWrapIsStillAnExecutionError(

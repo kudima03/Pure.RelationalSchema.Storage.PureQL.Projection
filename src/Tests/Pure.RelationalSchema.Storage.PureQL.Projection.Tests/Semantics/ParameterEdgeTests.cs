@@ -86,10 +86,7 @@ public sealed class ParameterEdgeTests
         );
     }
 
-    [Theory(
-        Skip = "Bug: spec allows at most 28 decimal places in a decimal parameter (an "
-            + "execution error otherwise); the library rounds the text to 28 places"
-    )]
+    [Theory]
     [InlineData("0.00000000000000000000000000001")]
     [InlineData("0.12345678901234567890123456789")]
     public void DecimalParameterOfMoreThan28DecimalPlacesIsRejected(string value)
@@ -107,10 +104,7 @@ public sealed class ParameterEdgeTests
         Assert.Equal([value], Selected(new ParamInteger("p"), "integer", value));
     }
 
-    [Fact(
-        Skip = "Bug: spec says an integer is a JSON number with no fractional part, "
-            + "so 5.0 is the integer 5; the library rejects the text 5.0"
-    )]
+    [Fact]
     public void IntegerParameterWrittenWithAZeroFractionIsThatInteger()
     {
         // Types: an integer is a "JSON integer ...: a number with no
@@ -127,13 +121,10 @@ public sealed class ParameterEdgeTests
         );
     }
 
-    [Theory(
-        Skip = "Bug: spec rejects a datetime parameter not in UTC (written with Z); "
-            + "the library converts an offset, or none, to UTC and accepts it"
-    )]
+    [Theory]
     [InlineData("2024-01-01T03:00:00+03:00")]
     [InlineData("2024-01-01T00:00:00+00:00")]
-    [InlineData("2024-01-01T00:00:00")]
+    [InlineData("2024-01-01 00:00:00Z")]
     public void DatetimeParameterNotWrittenInUtcIsRejected(string text)
     {
         // Validation (interpreter): "A parameter value is written like a
@@ -145,14 +136,12 @@ public sealed class ParameterEdgeTests
         );
     }
 
-    [Theory(
-        Skip = "Bug: spec requires a parameter value written in the one spelling of a "
-            + "literal of its type; the library parses it leniently (.NET Parse)"
-    )]
+    [Theory]
     [InlineData("decimal", "1e2")]
     [InlineData("decimal", "1E-2")]
     [InlineData("time", "18:30")]
-    [InlineData("time", "18:30:00.1234567")]
+    [InlineData("time", "18:30:00.12345678")]
+    [InlineData("time", "18:30:00.1234560")]
     [InlineData("date", "01/05/2024")]
     [InlineData("uuid", "{3f2a6c1e-8b4d-4e2a-9c1f-1a2b3c4d5e6f}")]
     [InlineData("uuid", "3F2A6C1E-8B4D-4E2A-9C1F-1A2B3C4D5E6F")]
@@ -169,6 +158,42 @@ public sealed class ParameterEdgeTests
         // "A parameter value is written like a literal of its type: one
         // spelling, a decimal within its range, a datetime in UTC".
         _ = Assert.Throws<ArgumentException>(() => Selected(Param(type), type, text));
+    }
+
+    // The three spellings a Pure parameter writes that are not the
+    // literal's: its Value is the text a stored cell holds.
+    [Theory(
+        Skip = "Contract (issue #291, item 3): spec says a parameter value is written "
+            + "exactly like a literal; a Pure parameter's Value is cell text "
+            + "(Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions), "
+            + "which writes True/False, a datetime in UTC without Z and a seventh "
+            + "digit of a second, so the library still reads those three spellings"
+    )]
+    [InlineData("datetime", "2024-01-01T00:00:00")]
+    [InlineData("datetime", "2024-01-01T00:00:00.1234567Z")]
+    [InlineData("time", "18:30:00.1234567")]
+    [InlineData("boolean", "True")]
+    public void ParameterValueWrittenAsAStoredCellHoldsItIsRejected(
+        string type,
+        string text
+    )
+    {
+        _ = Assert.Throws<ArgumentException>(() => Selected(Param(type), type, text));
+    }
+
+    // Until then they are read as the value they spell.
+    [Theory]
+    [InlineData("datetime", "2024-01-01T00:00:00", "2024-01-01T00:00:00Z")]
+    [InlineData("time", "18:30:00.1234567", "18:30:00.1234567")]
+    [InlineData("boolean", "True", "True")]
+    [InlineData("boolean", "false", "False")]
+    public void ParameterValueWrittenAsAStoredCellHoldsItIsItsValue(
+        string type,
+        string text,
+        string expected
+    )
+    {
+        Assert.Equal([expected], Selected(Param(type), type, text));
     }
 
     [Theory]
@@ -1242,6 +1267,7 @@ public sealed class ParameterEdgeTests
             "date" => new ParamDate("p"),
             "time" => new ParamTime("p"),
             "datetime" => new ParamDatetime("p"),
+            "boolean" => new ParamBoolean("p"),
             _ => new ParamUuid("p"),
         };
     }

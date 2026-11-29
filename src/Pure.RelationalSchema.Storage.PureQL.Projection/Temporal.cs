@@ -27,6 +27,8 @@ internal static class Temporal
         [typeof(TimeSpan)]
     )!;
 
+    private const decimal DaySeconds = 86_400m;
+
     private static readonly MethodInfo FromTicksMethod = typeof(TimeSpan).GetMethod(
         nameof(TimeSpan.FromTicks),
         [typeof(long)]
@@ -96,6 +98,10 @@ internal static class Temporal
         );
     }
 
+    // A time wraps around midnight, so only the seconds within a day move
+    // it: the remainder is exact and has the sign of the amount, and whole
+    // days are whole microseconds, so it rounds as the amount does. An
+    // amount of any size then stays within the ticks of a day.
     public static Expression TimeAddSeconds(object node, Scope scope)
     {
         return Lifted.Binary(
@@ -105,7 +111,10 @@ internal static class Temporal
             (time, seconds) => Expression.Call(
                 time,
                 TimeAddMethod,
-                Expression.Call(FromTicksMethod, Ticks(seconds))
+                Expression.Call(
+                    FromTicksMethod,
+                    Ticks(Expression.Modulo(seconds, Expression.Constant(DaySeconds)))
+                )
             )
         );
     }

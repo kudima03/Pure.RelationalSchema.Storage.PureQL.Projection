@@ -425,29 +425,21 @@ public sealed class ConversionEdgeTests
     // parameter value is written like a literal of its type: one spelling,
     // ... a datetime in UTC" (Validation). "This is the rule a parameter value
     // follows" (Conversion results), for the same texts as as….
-    [Theory(
-        Skip = "Bug: spec says a parameter value is written exactly like a "
-            + "literal (datetime in UTC with Z, uuid in lower case, one "
-            + "spelling); ParameterValues parses with DateTime/DateOnly/TimeOnly/"
-            + "Guid/bool.Parse, so offsets, 7 fraction digits, '18:30', "
-            + "'01/05/2024', upper-case or braced uuids and 'True' are bound"
-    )]
+    [Theory]
     [InlineData("datetime", "2024-01-01T03:00:00+03:00")]
     [InlineData("datetime", "2024-01-01T00:00:00+00:00")]
-    [InlineData("datetime", "2024-01-01T00:00:00")]
-    [InlineData("datetime", "2024-01-01T00:00:00.1234567Z")]
     [InlineData("datetime", "2024-01-01T00:00:00.500Z")]
     [InlineData("datetime", "2024-01-01")]
     [InlineData("date", "2024-1-5")]
     [InlineData("date", "01/05/2024")]
     [InlineData("time", "18:30")]
     [InlineData("time", "18:30:00.500")]
-    [InlineData("time", "18:30:00.1234567")]
     [InlineData("uuid", "3F2A6C1E-8B4D-4E2A-9C1F-1A2B3C4D5E6F")]
     [InlineData("uuid", "{3f2a6c1e-8b4d-4e2a-9c1f-1a2b3c4d5e6f}")]
     [InlineData("uuid", "3f2a6c1e8b4d4e2a9c1f1a2b3c4d5e6f")]
-    [InlineData("boolean", "True")]
     [InlineData("boolean", " true")]
+    [InlineData("boolean", "TRUE")]
+    [InlineData("time", "18:30:00.12345678")]
     public void ParameterInAnyOtherSpellingIsAnError(string type, string text)
     {
         _ = Assert.ThrowsAny<Exception>(() =>

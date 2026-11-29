@@ -107,6 +107,12 @@ internal static class ModelNode
         }
     }
 
+    // The nodes directly below a node, in the order it declares them.
+    public static IEnumerable<object> Operands(object node)
+    {
+        return DirectChildren(node);
+    }
+
     private static PropertyInfo? Find(object node, string property)
     {
         return Properties.GetOrAdd(

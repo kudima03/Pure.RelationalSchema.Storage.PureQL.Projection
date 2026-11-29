@@ -113,7 +113,7 @@ internal sealed class QueryTree
 
     public Expression SubqueryColumn(string subquery, string field, Type item)
     {
-        CompiledQuery compiled = _document.Subquery(subquery, QueryUse.Membership);
+        CompiledQuery compiled = _document.Member(subquery, field);
         ParameterExpression row = Expression.Parameter(compiled.RowType, subquery);
 
         return Linq.Select(
@@ -899,6 +899,10 @@ internal sealed class QueryTree
     // orderBy read: one pass per function, each over the rows of the pass
     // before and pairing every one of them with the function's value, so
     // after the last pass a row is (...((row, value), value)..., value).
+    // A function evaluation may never reach in some rows (Reached: one in
+    // a branch if does not take, after the condition that settles an and or
+    // an or, after a non-null operand of a coalesce) is computed only for the
+    // rows that reach it, and nothing reads its place in the others.
     // Returns the rows, how the query's own row is read from one of them, and
     // where each function's value is read from one of them.
     private (
@@ -907,17 +911,14 @@ internal sealed class QueryTree
         Func<Expression, IReadOnlyDictionary<object, Expression>> Computed
     ) Windowed()
     {
-        List<object> functions =
-        [
-            .. _query
+        IReadOnlyList<(
+            object Function,
+            IReadOnlyList<IReadOnlyList<Step>>? Ways
+        )> functions = Reached.In(
+            _query
                 .Select.Select(column => column.Expression)
                 .Concat(_ordered ? _query.OrderBy.Select(_query.Sorted) : [])
-                .SelectMany(expression =>
-                    ModelNode.Nodes(expression, node => !Windows.IsFunction(node))
-                )
-                .Where(Windows.IsFunction)
-                .Distinct(ReferenceEqualityComparer.Instance),
-        ];
+        );
         Expression rows = AllRows;
         int passes = functions.Count;
 
@@ -928,31 +929,44 @@ internal sealed class QueryTree
             return depth == 0 ? row : inner(Tuples.Item(row, 0), depth - 1);
         }
 
+        // Where a row of the pass at a depth holds the values of the
+        // functions computed so far.
+        Dictionary<object, Expression> computed(Expression row, int depth)
+        {
+            return functions
+                .Take(depth)
+                .Select(
+                    (function, index) => KeyValuePair.Create(
+                        function.Function,
+                        Tuples.Item(inner(row, depth - index - 1), 1)
+                    )
+                )
+                .ToDictionary(ReferenceEqualityComparer.Instance);
+        }
+
         for (int i = 0; i < passes; i++)
         {
             int depth = i;
-            rows = Pass(rows, functions[i], row => inner(row, depth));
+            rows = Pass(
+                rows,
+                functions[i].Function,
+                functions[i].Ways,
+                row => inner(row, depth),
+                row => computed(row, depth)
+            );
         }
 
-        return (
-            rows,
-            row => inner(row, passes),
-            row => functions
-                .Select(
-                    (function, index) => KeyValuePair.Create(
-                        function,
-                        Tuples.Item(inner(row, passes - index - 1), 1)
-                    )
-                )
-                .ToDictionary(ReferenceEqualityComparer.Instance)
-        );
+        return (rows, row => inner(row, passes), row => computed(row, passes));
     }
 
-    // One window function over the rows: every row paired with its value.
+    // One window function over the rows: every row paired with its value,
+    // or, where no way reaches the function, with the default of its type.
     private Expression Pass(
         Expression rows,
         object function,
-        Func<Expression, Expression> source
+        IReadOnlyList<IReadOnlyList<Step>>? ways,
+        Func<Expression, Expression> source,
+        Func<Expression, IReadOnlyDictionary<object, Expression>> computed
     )
     {
         Type element = Linq.ElementType(rows.Type);
@@ -968,9 +982,10 @@ internal sealed class QueryTree
             typeof(PureQLWindow<>).MakeGenericType(element),
             "window"
         );
+        Expression current = Expression.Property(window, "Row");
         Scope windowed = new(
             this,
-            field => Field(source(Expression.Property(window, "Row")), field),
+            field => Field(source(current), field),
             null,
             new RowSet(
                 Expression.Property(window, "Rows"),
@@ -979,11 +994,25 @@ internal sealed class QueryTree
                 window
             )
         );
+        Scope reaching = new(
+            this,
+            field => Field(source(current), field),
+            null,
+            null,
+            computed(current)
+        );
+        Expression value = Operator.Of(function.GetType()).Compile(function, windowed);
         LambdaExpression result = Expression.Lambda(
             Tuples.New(
                 [
-                    Expression.Property(window, "Row"),
-                    Operator.Of(function.GetType()).Compile(function, windowed),
+                    current,
+                    ways is null
+                        ? value
+                        : Expression.Condition(
+                            Reaching(ways, reaching),
+                            value,
+                            Expression.Default(value.Type)
+                        ),
                 ]
             ),
             window
@@ -1045,6 +1074,33 @@ internal sealed class QueryTree
             Windows.Frame(over, scope),
             Expression.Quote(result)
         );
+    }
+
+    // Whether a row reaches a window function: by one of the ways to it,
+    // every step of which leads on, each step read only when those before
+    // it did.
+    private static Expression Reaching(
+        IReadOnlyList<IReadOnlyList<Step>> ways,
+        Scope scope
+    )
+    {
+        return ways.Select(way =>
+                way.Select(step =>
+                        step.When switch
+                        {
+                            Leads.True => scope.Test(step.Operand),
+                            Leads.NotTrue => Expression.Not(scope.Test(step.Operand)),
+                            Leads.Null or _ => IsNull(scope.Compile(step.Operand)),
+                        }
+                    )
+                    .Aggregate(Expression.AndAlso)
+            )
+            .Aggregate(Expression.OrElse);
+    }
+
+    private static Expression IsNull(Expression value)
+    {
+        return Typed.IsNull(Typed.As(value, Typed.OrNull(value.Type)));
     }
 
     // Groups by keys compared with equal. A group always has a row, so no

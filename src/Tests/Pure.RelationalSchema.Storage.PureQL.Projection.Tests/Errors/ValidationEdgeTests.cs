@@ -146,10 +146,7 @@ public sealed class ValidationEdgeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug: spec says next reads the subquery exactly once; an in over its "
-            + "column in a join's on is a second read, yet the projection is built"
-    )]
+    [Fact]
     public void NextThatAlsoReadsTheSubqueryAsTheListOfInInAJoinConditionIsRejected()
     {
         Rejected(

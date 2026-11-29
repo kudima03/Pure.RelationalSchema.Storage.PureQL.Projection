@@ -902,11 +902,7 @@ public sealed class RecursiveSubqueryEdgeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug: a subquery with orderBy + distinctBy (no pagination) read by in"
-            + " drops distinctBy (QueryUse.Membership); spec: next keeps only cid"
-            + " (1|0, 3|1), library follows every child (1|0, 2|1, 3|1, 4|2, 5|3)"
-    )]
+    [Fact]
     public void NextFilteredByInOverASubqueryWithDistinctByFollowsOnlyItsRows()
     {
         // chosen keeps, for each referrer, the user of the highest id: 6

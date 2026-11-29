@@ -213,7 +213,20 @@ public sealed class ParameterTests
         "9223372036854775808",
         "'9223372036854775808', which is out of the range of a integer."
     )]
-    [InlineData("decimal", "1e400", "'1e400', which is out of the range of a decimal.")]
+    [InlineData("decimal", "1e400", "'1e400', which is not a decimal.")]
+    [InlineData(
+        "decimal",
+        "10000000000000000000000000000",
+        "'10000000000000000000000000000', which is out of the range of a decimal."
+    )]
+    [InlineData(
+        "decimal",
+        "0.00000000000000000000000000001",
+        "'0.00000000000000000000000000001', which is out of the range of a decimal."
+    )]
+    [InlineData("integer", "1e19", "'1e19', which is out of the range of a integer.")]
+    [InlineData("integer", "5.5", "'5.5', which is not a integer.")]
+    [InlineData("integer", "55e-1", "'55e-1', which is not a integer.")]
     [InlineData("boolean", "yes", "'yes', which is not a boolean.")]
     [InlineData("date", "2024-02-30", "'2024-02-30', which is not a date.")]
     [InlineData("time", "25:00", "'25:00', which is not a time.")]

@@ -27,10 +27,12 @@ A line is one of:
 Every number is seconds since 1970-01-01T00:00:00, of UTC for an instant and of
 the zone's own clock for a local date and time.
 
-Left out, because System.TimeZoneInfo does not hold them: changes to or from an
-offset that is not a whole number of minutes (local mean time, until 1972 in
-Africa/Monrovia). Before 1970 the database also differs between systems (the
-`backzone` zones), so the embedded sample starts in 1970.
+Left out: changes to or from an offset that is not a whole number of minutes
+(local mean time, until 1972 in Africa/Monrovia), which System.TimeZoneInfo
+does not hold; the interpreter reads those from TimeZoneSeconds.cs
+(generate_time_zone_seconds.py), and ZoneClockTests checks them on their own.
+Before 1970 the database also differs between systems (the `backzone` zones),
+so the embedded sample starts in 1970.
 """
 import argparse
 import bisect

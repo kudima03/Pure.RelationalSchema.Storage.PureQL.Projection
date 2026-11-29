@@ -188,6 +188,67 @@ public sealed class ZoneClockTests
         Assert.Equal(zone != "UTC", changed);
     }
 
+    // "an offset from UTC is a whole number of seconds" (Time zones): local
+    // mean time and the offsets of seconds kept after it, which TimeZoneInfo
+    // rounds to a minute, against Python zoneinfo. An instant and its local
+    // date and time, in seconds since 1970, at the last second of a stretch
+    // of such an offset, at the instant that ends it, and at the start of the
+    // range of dates.
+    [Theory]
+    [InlineData("America/New_York", -62135510400, -62135528162)]
+    [InlineData("America/New_York", -2717650801, -2717668563)]
+    [InlineData("America/New_York", -2717650800, -2717668800)]
+    [InlineData("Europe/Moscow", -1688265018, -1688256001)]
+    [InlineData("Europe/Moscow", -1688265017, -1688255938)]
+    [InlineData("Europe/Moscow", -1641353480, -1641340801)]
+    [InlineData("Europe/Moscow", -1593820801, -1593804522)]
+    [InlineData("Europe/Moscow", -1593820800, -1593806400)]
+    [InlineData("Asia/Kolkata", -3645237209, -3645216001)]
+    [InlineData("Asia/Kolkata", -3155694801, -3155673601)]
+    [InlineData("Asia/Kolkata", -2019705671, -2019686401)]
+    [InlineData("Asia/Kolkata", -2019705670, -2019685870)]
+    [InlineData("Africa/Monrovia", -1604359013, -1604361601)]
+    [InlineData("Africa/Monrovia", -1604359012, -1604361682)]
+    [InlineData("Africa/Monrovia", 63593069, 63590399)]
+    [InlineData("Africa/Monrovia", 63593070, 63593070)]
+    [InlineData("Asia/Singapore", -2177481000, -2177456075)]
+    [InlineData("Asia/Tehran", -1704165945, -1704153601)]
+    [InlineData("Pacific/Kiritimati", -2177452800, -2177490560)]
+    public void AnOffsetOfSecondsShiftsTheLocalTimeBySeconds(
+        string zone,
+        long instant,
+        long local
+    )
+    {
+        DateTime read = Moment(local).AddTicks(Tick);
+        DateTime at = Moment(instant).AddTicks(Tick);
+
+        Assert.Equal(DateOnly.FromDateTime(read), PureQLTime.LocalDate(at, zone));
+        Assert.Equal(TimeOnly.FromDateTime(read), PureQLTime.LocalTime(at, zone));
+    }
+
+    // The last second of a stretch of an offset of seconds is the instant
+    // its local date and time are read at: a stretch lasts a month at the
+    // least, so nothing earlier reads as much.
+    [Theory]
+    [InlineData("America/New_York", -2717650801)]
+    [InlineData("Europe/Moscow", -1641353480)]
+    [InlineData("Asia/Kolkata", -3155694801)]
+    [InlineData("Africa/Monrovia", 63593069)]
+    public void ALocalTimeInAnOffsetOfSecondsIsReadAtItsInstant(string zone, long instant)
+    {
+        DateTime at = Moment(instant).AddTicks(Tick);
+
+        Assert.Equal(
+            at,
+            PureQLTime.DatetimeFromParts(
+                PureQLTime.LocalDate(at, zone),
+                PureQLTime.LocalTime(at, zone),
+                zone
+            )
+        );
+    }
+
     private static IEnumerable<(string Zone, char Kind, long[] Seconds)> Of(char kind)
     {
         return Vectors.Where(vector => vector.Kind == kind);

@@ -887,12 +887,7 @@ public sealed class ArithmeticEdgeTests
     // The same quotient with its divisor guarded as "Conditional and null
     // handling" advises, divide(x, nullIfEqual(y, 0)), or with if: the guard
     // changes nothing where the divisor is not 0.
-    [Theory(
-        Skip = "Bug: round(divide(2.5, nullIfEqual(0.9999999999999999999999999999, "
-            + "0)), halfEven) is 2 by the spec (divide rounds to 2.5 first); over a "
-            + "guarded nullable divisor the library rounds the exact quotient once: 3 "
-            + "(and 2 instead of 3 half away from zero)"
-    )]
+    [Theory]
     [InlineData(OneLessHalf, true, "nullIfEqual", "2")]
     [InlineData(BelowHalf, false, "nullIfEqual", "3")]
     [InlineData(OneLessHalf, true, "if", "2")]
@@ -1103,10 +1098,7 @@ public sealed class ArithmeticEdgeTests
     // trailing zeros in a fraction, no exponent ("This is the rule a
     // parameter value follows"); "Execution errors": a parameter value not
     // written like a literal of its type fails the query.
-    [Theory(
-        Skip = "Bug: the spec rejects a decimal parameter not in the one literal "
-            + "spelling; the library parses it with NumberStyles.Float and binds it"
-    )]
+    [Theory]
     [InlineData("1.50")]
     [InlineData("+1.5")]
     [InlineData("1e3")]
@@ -1123,10 +1115,7 @@ public sealed class ArithmeticEdgeTests
 
     // "Integer and decimal arithmetic": a decimal has at most 28 decimal
     // places, and a parameter outside that range is an execution error.
-    [Fact(
-        Skip = "Bug: the spec makes a decimal parameter with 29 decimal places an "
-            + "execution error; the library rounds it silently and binds it"
-    )]
+    [Fact]
     public void ADecimalParameterWithTwentyNineDecimalPlacesFailsTheQuery()
     {
         _ = Assert.ThrowsAny<Exception>(() =>
@@ -1144,10 +1133,7 @@ public sealed class ArithmeticEdgeTests
 
     // "Parameters": an integer is a JSON number, which has no + and no
     // leading zeros.
-    [Theory(
-        Skip = "Bug: the spec rejects an integer parameter written with + or leading "
-            + "zeros; the library parses it with NumberStyles.Integer and binds it"
-    )]
+    [Theory]
     [InlineData("+5")]
     [InlineData("007")]
     [InlineData("-05")]

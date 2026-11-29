@@ -5,7 +5,10 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // The clocks of a time zone: the local date and time of an instant, and the
 // instant of a local date and time. Both come from one lookup, the offset from
 // UTC a zone has at an instant, so they hold for every zone and every change
-// of its clocks: forward, back, across midnight, by any amount. A local date
+// of its clocks: forward, back, across midnight, by any amount. The offset is
+// the one the time zone database gives, to the second: TimeZoneInfo's, and
+// where that would be rounded to a minute, the database's own (local mean
+// time and the few later offsets of seconds, TimeZoneSeconds). A local date
 // and time is carried as a DateTime whose ticks count from midnight of
 // 0001-01-01 on the local clock.
 internal static class ZoneClock
@@ -23,6 +26,10 @@ internal static class ZoneClock
     // Africa/Freetown in 1939, is the shortest in release 2026e of the
     // database), so no change hides between two readings.
     private const long Step = TimeSpan.TicksPerHour;
+
+    // The numbers a stretch of TimeZoneSeconds takes: its first instant, the
+    // instant that ends it and its offset.
+    private const int Stretch = 3;
 
     private static readonly ConcurrentDictionary<string, TimeZoneInfo> Zones = new(
         StringComparer.Ordinal
@@ -163,15 +170,50 @@ internal static class ZoneClock
 
     // The offset from UTC a zone has at an instant, in ticks. Before the first
     // instant of a datetime and after the last one it is the offset the zone
-    // has there.
+    // has there. An offset is a whole number of seconds; TimeZoneInfo keeps
+    // whole minutes, so an offset of seconds is read from the stretches of
+    // the database that have one (TimeZoneSeconds).
     private static long Offset(TimeZoneInfo zone, long instant)
     {
-        DateTime read = new(
-            Math.Clamp(instant, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks),
-            DateTimeKind.Utc
-        );
+        long read = Math.Clamp(instant, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks);
 
-        return zone.GetUtcOffset(read).Ticks;
+        return Seconds(zone, read) is long seconds
+            ? seconds * TimeSpan.TicksPerSecond
+            : zone.GetUtcOffset(new DateTime(read, DateTimeKind.Utc)).Ticks;
+    }
+
+    // The offset, in seconds, of the stretch of an offset of seconds an
+    // instant falls in, or null when it falls in none. The stretches of a
+    // zone come in order, each from its first instant up to the instant that
+    // ends it, and nearly every instant read is after the last.
+    private static long? Seconds(TimeZoneInfo zone, long instant)
+    {
+        if (!TimeZoneSeconds.All.TryGetValue(zone.Id, out long[]? stretches))
+        {
+            return null;
+        }
+
+        long second = Math.DivRem(
+            instant - DateTime.UnixEpoch.Ticks,
+            TimeSpan.TicksPerSecond,
+            out long rest
+        );
+        second -= rest < 0 ? 1 : 0;
+
+        for (int at = stretches.Length - Stretch; at >= 0; at -= Stretch)
+        {
+            if (second >= stretches[at + 1])
+            {
+                return null;
+            }
+
+            if (second >= stretches[at])
+            {
+                return stretches[at + 2];
+            }
+        }
+
+        return null;
     }
 
     private static bool InRange(long ticks)
