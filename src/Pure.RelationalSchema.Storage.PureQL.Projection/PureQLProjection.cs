@@ -123,7 +123,7 @@ public sealed record PureQLProjection : IStoredTableDataSet
         CancellationToken cancellationToken = default
     )
     {
-        return _rows.ToAsyncEnumerable().GetAsyncEnumerator(cancellationToken);
+        return _execution.RowsAsync(cancellationToken);
     }
 
     public IEnumerator<IRow> GetEnumerator()

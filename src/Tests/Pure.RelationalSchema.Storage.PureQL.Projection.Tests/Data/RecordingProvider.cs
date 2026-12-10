@@ -19,17 +19,33 @@ public enum Refusal
 // and answers it with LINQ to Objects over the tables' rows, as a translating
 // provider answers it from a database; or refuses it, as a translating
 // provider refuses a query it cannot translate; or fails it with any other
-// exception, as a database error does.
+// exception, as a database error does. An asynchronous provider creates a
+// typed query, CreateQuery<T>, that is also an IAsyncEnumerable<T>, as
+// Pure.RelationalSchema.Storage.PostgreSQL.Querying does; an untyped query,
+// CreateQuery, is still read only synchronously. It records how each query
+// is read: the element type and token of every asynchronous enumeration and
+// the number of synchronous ones.
 internal sealed class RecordingProvider(
     Refusal refusal = Refusal.Never,
-    Exception? failure = null
+    Exception? failure = null,
+    bool asynchronous = false
 ) : IQueryProvider
 {
     private readonly Refusal _refusal = refusal;
 
     private readonly Exception? _failure = failure;
 
+    private readonly bool _asynchronous = asynchronous;
+
     public List<Expression> Queries { get; } = [];
+
+    // The element type of every query read asynchronously.
+    public List<Type> AsynchronousElementTypes { get; } = [];
+
+    // The token of every asynchronous enumeration of a query.
+    public List<CancellationToken> Tokens { get; } = [];
+
+    public int SynchronousReads { get; private set; }
 
     public IQueryable CreateQuery(Expression expression)
     {
@@ -40,7 +56,9 @@ internal sealed class RecordingProvider(
     public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
     {
         Record(expression, Refusal.OnCreation);
-        return new Query<TElement>(this, expression);
+        return _asynchronous
+            ? new AsynchronousQuery<TElement>(this, expression)
+            : new Query<TElement>(this, expression);
     }
 
     public object? Execute(Expression expression)
@@ -151,12 +169,67 @@ internal sealed class RecordingProvider(
 
         public IEnumerator<T> GetEnumerator()
         {
+            _provider.SynchronousReads++;
             return ((IEnumerable)_provider.Run(Expression)!).Cast<T>().GetEnumerator();
         }
 
         IEnumerator IEnumerable.GetEnumerator()
         {
             return GetEnumerator();
+        }
+    }
+
+    // A query read synchronously or asynchronously: asynchronously, it is run
+    // (and refused at OnEnumeration) when it is enumerated, its values are
+    // read one at a time after a yield, and the token is checked before each.
+    private sealed class AsynchronousQuery<T>(
+        RecordingProvider provider,
+        Expression expression
+    ) : IQueryable<T>, IAsyncEnumerable<T>
+    {
+        private readonly Query<T> _query = new(provider, expression);
+
+        private readonly RecordingProvider _provider = provider;
+
+        public Type ElementType => typeof(T);
+
+        public Expression Expression => _query.Expression;
+
+        public IQueryProvider Provider => _provider;
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            return _query.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
+
+        public IAsyncEnumerator<T> GetAsyncEnumerator(
+            CancellationToken cancellationToken = default
+        )
+        {
+            _provider.AsynchronousElementTypes.Add(typeof(T));
+            _provider.Tokens.Add(cancellationToken);
+            return Values(
+                ((IEnumerable)_provider.Run(Expression)!).Cast<T>(),
+                cancellationToken
+            );
+        }
+
+        private static async IAsyncEnumerator<T> Values(
+            IEnumerable<T> values,
+            CancellationToken cancellationToken
+        )
+        {
+            foreach (T value in values)
+            {
+                await Task.Yield();
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return value;
+            }
         }
     }
 }

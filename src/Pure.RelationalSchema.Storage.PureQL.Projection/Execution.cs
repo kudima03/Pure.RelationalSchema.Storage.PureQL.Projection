@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq.Expressions;
+using System.Reflection;
 using Pure.RelationalSchema.Storage.Abstractions;
 
 namespace Pure.RelationalSchema.Storage.PureQL.Projection;
@@ -14,7 +15,11 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // before it returns a row. Which happened is kept for the projection to
 // report. A run that reads a parameter bound to date math reads the clock
 // once, when it starts, and runs the tree with those parameters bound at
-// that instant.
+// that instant. An asynchronous run asks the provider for the query typed,
+// CreateQuery<T> of the query's element type (a value tuple, which an
+// IAsyncEnumerable<object> never is), and reads its values asynchronously
+// when that query is an IAsyncEnumerable<T>; otherwise, and in memory, it
+// reads them as a synchronous run does.
 internal sealed class Execution
 {
     private readonly TimeProvider _clock;
@@ -24,6 +29,8 @@ internal sealed class Execution
     private readonly bool _relative;
 
     private readonly Lazy<Func<object?, IRow>> _row;
+
+    private readonly Lazy<AsyncValues> _values;
 
     public Execution(Expression tree, TimeProvider clock)
     {
@@ -47,6 +54,7 @@ internal sealed class Execution
             .Select(table => table.Provider)
             .FirstOrDefault(provider => provider is not EnumerableQuery);
         _row = new Lazy<Func<object?, IRow>>(() => Row(map));
+        _values = new Lazy<AsyncValues>(() => Values(map.Parameters[0].Type));
     }
 
     public Expression Tree { get; }
@@ -57,9 +65,7 @@ internal sealed class Execution
 
     public IEnumerator<IRow> Rows()
     {
-        Expression tree = _relative
-            ? Relatives.At(Tree, _clock.GetUtcNow().UtcDateTime)
-            : Tree;
+        Expression tree = Bound();
 
         if (_provider is not null)
         {
@@ -81,6 +87,78 @@ internal sealed class Execution
 
         Path = QueryExecution.InMemory;
         return LocalProvider.Run<IRow>(tree).GetEnumerator();
+    }
+
+    // The rows of a run read asynchronously: as Rows, the first value read
+    // before the run is said to be translated, and a NotSupportedException
+    // until then a fallback to memory, which runs synchronously.
+    public async IAsyncEnumerator<IRow> RowsAsync(CancellationToken cancellationToken)
+    {
+        Expression tree = Bound();
+        IAsyncEnumerator<object?>? values = null;
+        bool any = false;
+
+        if (_provider is not null)
+        {
+            try
+            {
+                values = _values.Value(
+                    _provider,
+                    ((MethodCallExpression)tree).Arguments[0],
+                    cancellationToken
+                );
+                any = await values.MoveNextAsync();
+                Path = QueryExecution.Translated;
+                FallbackReason = null;
+            }
+            catch (NotSupportedException exception)
+            {
+                FallbackReason = exception;
+                await Disposed(values);
+                values = null;
+            }
+            catch
+            {
+                await Disposed(values);
+                throw;
+            }
+        }
+
+        if (values is null)
+        {
+            Path = QueryExecution.InMemory;
+
+            foreach (IRow row in LocalProvider.Run<IRow>(tree))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return row;
+            }
+
+            yield break;
+        }
+
+        await using (values)
+        {
+            while (any)
+            {
+                yield return _row.Value(values.Current);
+                any = await values.MoveNextAsync();
+            }
+        }
+    }
+
+    // The tree of a run, its date math bound at the instant the run starts.
+    private Expression Bound()
+    {
+        return _relative ? Relatives.At(Tree, _clock.GetUtcNow().UtcDateTime) : Tree;
+    }
+
+    private static async ValueTask Disposed(IAsyncEnumerator<object?>? values)
+    {
+        if (values is not null)
+        {
+            await values.DisposeAsync();
+        }
     }
 
     // The query's values as the provider returns them, the first read now:
@@ -126,6 +204,53 @@ internal sealed class Execution
                 value
             )
             .Compile();
+    }
+
+    // The values of a query a provider runs, boxed.
+    private delegate IAsyncEnumerator<object?> AsyncValues(
+        IQueryProvider provider,
+        Expression query,
+        CancellationToken cancellationToken
+    );
+
+    // The asynchronous read of a query whose values are of the given type,
+    // made once per projection, when it is first read asynchronously.
+    private static AsyncValues Values(Type values)
+    {
+        return typeof(Execution)
+            .GetMethod(nameof(Boxed), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(values)
+            .CreateDelegate<AsyncValues>();
+    }
+
+    // The values of a query the provider creates typed, each boxed: read
+    // asynchronously, with the token, when the query is an
+    // IAsyncEnumerable<T>, else synchronously, the token checked before each
+    // value. The query is created and enumerated when the first value is
+    // read.
+    private static async IAsyncEnumerator<object?> Boxed<T>(
+        IQueryProvider provider,
+        Expression query,
+        CancellationToken cancellationToken
+    )
+    {
+        IQueryable<T> values = provider.CreateQuery<T>(query);
+
+        if (values is IAsyncEnumerable<T> asynchronous)
+        {
+            await foreach (T value in asynchronous.WithCancellation(cancellationToken))
+            {
+                yield return value;
+            }
+
+            yield break;
+        }
+
+        foreach (T value in values)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return value;
+        }
     }
 
     // Whether a tree has query parameters bound to date math, and the tree
