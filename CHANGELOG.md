@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.1.0-preview.7.1.1] — 2026-12-10
+
+### Changed
+
+- A projection read with `await foreach` now runs the provider's query
+  asynchronously: it asks the provider for the typed query
+  (`CreateQuery<T>`) and reads it as an `IAsyncEnumerable<T>` when the
+  provider offers one, passing the cancellation token on. Before, the
+  synchronous run was wrapped in `ToAsyncEnumerable()`, so the query ran
+  synchronously and the token never reached it. A provider without
+  asynchronous enumeration is read as before, with the token checked before
+  each row, and a query the provider refuses still falls back to memory
+  (#301).
+- A filtered table read asynchronously reads its provider's query as an
+  `IAsyncEnumerable<IRow>` when it is one.
+
 ## [0.1.0-preview.7.1.0] — 2026-11-29
 
 ### Fixed
