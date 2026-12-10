@@ -71,11 +71,16 @@ internal sealed class FilteredTable(IStoredTableDataSet origin, BooleanRow condi
         CancellationToken cancellationToken = default
     )
     {
-        return Rows().ToAsyncEnumerable().GetAsyncEnumerator(cancellationToken);
+        IEnumerable<IRow> rows = Rows();
+
+        return rows is IAsyncEnumerable<IRow> asynchronous
+            ? asynchronous.GetAsyncEnumerator(cancellationToken)
+            : rows.ToAsyncEnumerable().GetAsyncEnumerator(cancellationToken);
     }
 
     // The table read on its own: by the origin's provider, or in memory, as
-    // a projection's tree is, when the origin is held in memory.
+    // a projection's tree is, when the origin is held in memory. Read
+    // asynchronously, the provider's query is read so when it offers it.
     private IEnumerable<IRow> Rows()
     {
         return _origin.Provider is EnumerableQuery

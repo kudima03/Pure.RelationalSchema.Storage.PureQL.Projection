@@ -253,4 +253,64 @@ public sealed class SampleCatalogueTests
             table => Assert.Equal(0, table.Reads)
         );
     }
+
+    public static TheoryData<string> AllSamples =>
+        [.. Sample.All.Select(sample => sample.Name)];
+
+    // Read asynchronously through a provider whose queries are
+    // IAsyncEnumerables (issue #300), every sample gives the rows a
+    // synchronous run gives, and a query that reads stored tables is read
+    // asynchronously, with the caller's token, and never synchronously.
+    [Theory]
+    [MemberData(nameof(AllSamples))]
+    public async Task SampleReadAsynchronouslyGivesTheRowsOfASynchronousRun(string name)
+    {
+        Sample sample = Sample.Named(name);
+        RecordingProvider provider = new(asynchronous: true);
+        PureQLProjection asynchronous = new(
+            [
+                ProvidedTable.Schema(new SchemaDataSetWithForeignKeys(), provider),
+                ProvidedTable.Schema(new AuditSchemaDataSet(), provider),
+            ],
+            sample.Query,
+            Parameters
+        );
+        PureQLProjection synchronous = new(
+            [
+                ProvidedTable.Schema(new SchemaDataSetWithForeignKeys(), new()),
+                ProvidedTable.Schema(new AuditSchemaDataSet(), new()),
+            ],
+            sample.Query,
+            Parameters
+        );
+        using CancellationTokenSource cancellation = new();
+        List<string> rows = [];
+
+        await foreach (IRow row in asynchronous.WithCancellation(cancellation.Token))
+        {
+            rows.Add(Line(row));
+        }
+
+        Assert.Equal(Enumerable.Select(synchronous, Line), rows);
+        Assert.Equal(0, provider.SynchronousReads);
+
+        if (ReadingNoStoredTable.Contains(name))
+        {
+            Assert.Equal(QueryExecution.InMemory, asynchronous.Execution);
+            Assert.Empty(provider.Tokens);
+            return;
+        }
+
+        Assert.Equal(QueryExecution.Translated, asynchronous.Execution);
+        Assert.Equal(cancellation.Token, Assert.Single(provider.Tokens));
+        Assert.True(Assert.Single(provider.AsynchronousElementTypes).IsValueType);
+    }
+
+    private static string Line(IRow row)
+    {
+        return string.Join(
+            "|",
+            row.Cells.Select(cell => cell.Value.Value.TextValue)
+        );
+    }
 }
