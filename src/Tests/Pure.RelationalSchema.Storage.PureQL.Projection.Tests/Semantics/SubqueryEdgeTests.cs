@@ -489,12 +489,7 @@ public sealed class SubqueryEdgeTests
     // where is evaluated per row after the joins. Part 2 is in no row of
     // the join, as the subquery does not hold it, so where never divides
     // by its n.
-    [Fact(
-        Skip = "Specification: where is evaluated per row after the joins, and an "
-            + "operation raises an error only if it is evaluated, so the part the "
-            + "join drops is never divided by. The library evaluates a where "
-            + "condition over one source before the join: DivideByZeroException."
-    )]
+    [Fact]
     public void WhereIsNotEvaluatedForARowTheJoinWithASubqueryDrops()
     {
         AssertRows(

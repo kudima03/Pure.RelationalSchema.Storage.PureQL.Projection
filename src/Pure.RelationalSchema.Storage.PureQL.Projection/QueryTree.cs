@@ -40,6 +40,58 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // row with the function's value, (row, value), and the select reads it there.
 internal sealed class QueryTree
 {
+    // The operators that give a value, or null, for every value of their
+    // operands, so evaluating one is never an execution error.
+    private static readonly HashSet<string> Unfailing =
+    [
+        "And",
+        "Or",
+        "Not",
+        "If",
+        "Coalesce",
+        "Greatest",
+        "Least",
+        "NullIfEqual",
+        "Equal",
+        "NotEqual",
+        "GreaterThan",
+        "GreaterThanOrEqual",
+        "LessThan",
+        "LessThanOrEqual",
+        "In",
+        "AsNullable",
+        "AsString",
+        "TryAsInteger",
+        "TryAsDecimal",
+        "TryAsBoolean",
+        "TryAsDate",
+        "TryAsTime",
+        "TryAsDatetime",
+        "TryAsUuid",
+        "Length",
+        "Upper",
+        "Lower",
+        "FoldCase",
+        "Trim",
+        "TrimStart",
+        "TrimEnd",
+        "Contains",
+        "StartsWith",
+        "EndsWith",
+        "Year",
+        "Quarter",
+        "Month",
+        "Day",
+        "DayOfWeek",
+        "DayOfYear",
+        "Week",
+        "WeekYear",
+        "Hour",
+        "Minute",
+        "Second",
+        "Microsecond",
+    ];
+
     private readonly DocumentTree _document;
 
     private readonly QueryClauses _query;
@@ -318,7 +370,10 @@ internal sealed class QueryTree
     }
 
     // from, joins and where: each and-ed condition of where at the source
-    // or join it belongs to, the rest after the joins.
+    // or join it belongs to, the rest after the joins. A condition that may
+    // fail stays after the joins of a query that has them: where is
+    // evaluated for the rows they leave, so a row they drop must not fail
+    // the query.
     private Expression Filtered()
     {
         int count = _sources.Count;
@@ -336,7 +391,10 @@ internal sealed class QueryTree
         {
             int[] read = [.. Sources(condition)];
 
-            if (read.Any(source => _sources[source].Optional))
+            if (
+                read.Any(source => _sources[source].Optional)
+                || (count > 1 && MayFail(condition))
+            )
             {
                 after.Add(condition);
             }
@@ -1305,6 +1363,23 @@ internal sealed class QueryTree
             .Concat(_query.Select.Select(column => column.Expression))
             .Concat(_ordered ? _query.OrderBy.Select(_query.Sorted) : [])
             .OfType<object>();
+    }
+
+    // Whether evaluating a condition can be an execution error: it holds an
+    // operator that is not one of those defined for every value, or one that
+    // computes its zone.
+    private static bool MayFail(object condition)
+    {
+        return ModelNode
+            .Nodes(condition, _ => true)
+            .Any(node =>
+                Operator.Name(node.GetType()) is string name
+                && (
+                    !Unfailing.Contains(name)
+                    || ModelNode.Optional(node, "Zone")
+                        is not (null or ILiteral or IParameter)
+                )
+            );
     }
 
     private static IEnumerable<object> Conjuncts(object condition)
