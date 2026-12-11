@@ -77,12 +77,9 @@ public sealed class DistinctByTests
 
     private static Pagination Page(long? skip, long? take)
     {
-        if (skip is not null && take is not null)
-        {
-            return new Pagination(skip: skip.Value, take: take.Value);
-        }
-
-        return skip is not null
+        return skip is not null && take is not null
+            ? new Pagination(skip: skip.Value, take: take.Value)
+            : skip is not null
             ? new Pagination(skip: skip.Value)
             : new Pagination(take: take.GetValueOrDefault());
     }
@@ -179,7 +176,7 @@ public sealed class DistinctByTests
             )
         );
 
-        List<IRow> rows = projection.ToList();
+        List<IRow> rows = [.. projection];
 
         Assert.Equal(3, rows.Count);
         Assert.Equal(
