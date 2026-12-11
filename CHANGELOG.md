@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.1.0-preview.7.1.2] — 2026-12-11
+
+### Fixed
+
+Deviations found by tests written from specification `0.1.0-preview.3.0.0`
+clause by clause (#313):
+
+- A literal `offset`, `buckets`, frame count, range distance or `maxDepth`
+  below its minimum was accepted, and the query ran with it. It is now an
+  `ArgumentException` when the projection is built, as a parameter bound to
+  such a value already was: an `offset`, `buckets` and `maxDepth` are 1 or
+  more, a frame count and a range distance are above zero. A side of a frame
+  or a range that has no rows is left out, not written as `0` (#314).
+- A `where` condition over one source was evaluated below the joins, so a
+  condition that can fail, a division for instance, failed the query for a
+  row the joins drop. In a query with joins such a condition is now
+  evaluated after them (#315).
+- An enumerator of a projection disposed before its first row was asked for
+  left the provider's values open: for a translated query, a database
+  reader. Disposing it now closes them (#316).
+
 ## [0.1.0-preview.7.1.1] — 2026-12-10
 
 ### Changed
