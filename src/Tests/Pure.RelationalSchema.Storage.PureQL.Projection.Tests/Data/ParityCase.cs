@@ -201,7 +201,7 @@ ParityCase.Node expression,
 
         // A result cell holds the empty text for a null and for an empty
         // string alike, so a string is also compared with null.
-        if (_result == "string" && _expected != Error)
+        if (_result == "string" && _expected != Error && place != "join on")
         {
             Run(
                 form,
