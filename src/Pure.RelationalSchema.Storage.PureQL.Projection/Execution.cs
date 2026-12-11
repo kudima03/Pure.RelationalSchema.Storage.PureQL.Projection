@@ -170,23 +170,12 @@ internal sealed class Execution
 
         try
         {
-            return Mapped(values, values.MoveNext()).GetEnumerator();
+            return new MappedRows(values, values.MoveNext(), _row.Value);
         }
         catch
         {
             (values as IDisposable)?.Dispose();
             throw;
-        }
-    }
-
-    private IEnumerable<IRow> Mapped(IEnumerator values, bool any)
-    {
-        using IDisposable? disposable = values as IDisposable;
-
-        while (any)
-        {
-            yield return _row.Value(values.Current);
-            any = values.MoveNext();
         }
     }
 
@@ -204,6 +193,67 @@ internal sealed class Execution
                 value
             )
             .Compile();
+    }
+
+    // The result rows of the values a provider returns, the first of which
+    // is read already. It is no iterator: one disposed before its first row
+    // is asked for runs none of its code, and the values would stay open.
+    private sealed class MappedRows(
+        IEnumerator values,
+        bool any,
+        Func<object?, IRow> row
+    ) : IEnumerator<IRow>
+    {
+        private bool _any = any;
+
+        private bool _started;
+
+        private bool _disposed;
+
+        public IRow Current
+        {
+            get => field ?? throw new InvalidOperationException("No row is read.");
+            private set;
+        }
+
+        object IEnumerator.Current => Current;
+
+        public bool MoveNext()
+        {
+            try
+            {
+                _any = _any && !_disposed && (!_started || values.MoveNext());
+                _started = true;
+
+                if (_any)
+                {
+                    Current = row(values.Current);
+                    return true;
+                }
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+
+            Dispose();
+            return false;
+        }
+
+        public void Reset()
+        {
+            throw new NotSupportedException();
+        }
+
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                _disposed = true;
+                (values as IDisposable)?.Dispose();
+            }
+        }
     }
 
     // The values of a query a provider runs, boxed.

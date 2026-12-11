@@ -192,11 +192,7 @@ public sealed class ProjectionEnumerationTests
 
     // Disposing an enumerator releases what it holds (IDisposable contract of
     // IEnumerator); GetEnumerator reads the provider's first value eagerly.
-    [Fact(
-        Skip = "Disposing an enumerator before its first MoveNext must close the "
-            + "provider's reader opened by GetEnumerator; Execution.Translated keeps "
-            + "it open (Closed stays 0 while Opened is 1)."
-    )]
+    [Fact]
     public void EnumeratorDisposedBeforeItsFirstRowLeavesNoReaderOfTheProviderOpen()
     {
         ApiScriptedProvider provider = new();
