@@ -556,8 +556,8 @@ ParityCase.Node expression,
             {
                 string cell = Assert.Single(ResultColumn.Texts(rows, "value"));
 
-                return result == "boolean" ? cell.ToLowerInvariant()
-                    : cell.Length == 0 && result != "string" ? Null
+                return cell.Length == 0 && result != "string" ? Null
+                    : result == "boolean" ? cell.ToLowerInvariant()
                     : cell;
             }
 
