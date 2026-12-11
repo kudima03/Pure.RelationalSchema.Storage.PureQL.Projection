@@ -96,7 +96,7 @@ public sealed class ValidationPlacementTests
         return new SelectItemProjection("id", new FieldInteger(source, "id"));
     }
 
-    private static Query Ids(string source, string column, BooleanRow? where = null)
+    private static Query Ids(string source, BooleanRow? where = null)
     {
         return new PlainQueryWithoutPaginationWithoutOrderBy(
             from: source == "t.items"
@@ -109,117 +109,117 @@ public sealed class ValidationPlacementTests
 
     private static PureQLQuery Query(string place, string column)
     {
-        const string Table = "t.items";
-        BooleanRow bad = Condition(Table, column);
+        const string table = "t.items";
+        BooleanRow bad = Condition(table, column);
 
         return place switch
         {
             "where" => new MainPlainQueryWithoutPagination(
-                from: new FromEntity(Table),
+                from: new FromEntity(table),
                 where: new NotRow(bad),
-                select: [Id(Table)]
+                select: [Id(table)]
             ),
             "join on" => new MainPlainQueryWithoutPagination(
-                from: new FromEntity(Table),
-                joins: [new JoinEntity(JoinKind.Inner, Table, new NotRow(bad), "j")],
-                select: [Id(Table)]
+                from: new FromEntity(table),
+                joins: [new JoinEntity(JoinKind.Inner, table, new NotRow(bad), "j")],
+                select: [Id(table)]
             ),
             "select" => new MainPlainQueryWithoutPagination(
-                from: new FromEntity(Table),
-                select: [new SelectItemProjection("id", Field(Table, column))]
+                from: new FromEntity(table),
+                select: [new SelectItemProjection("id", Field(table, column))]
             ),
             "order by expression" => new MainPlainQueryWithoutPagination(
-                from: new FromEntity(Table),
-                select: [Id(Table)],
-                orderBy: [new OrderItemProjectionExpression(Field(Table, column))]
+                from: new FromEntity(table),
+                select: [Id(table)],
+                orderBy: [new OrderItemProjectionExpression(Field(table, column))]
             ),
             "group key" => new MainGroupedQueryWithoutPagination(
-                from: new FromEntity(Table),
-                groupBy: [new GroupKey("k", Field(Table, column))],
+                from: new FromEntity(table),
+                groupBy: [new GroupKey("k", Field(table, column))],
                 select: [new SelectItemGroup("n", new CountGroup())]
             ),
             "grouped aggregate" => new MainGroupedQueryWithoutPagination(
-                from: new FromEntity(Table),
-                groupBy: [new GroupKey("k", new FieldString(Table, "name"))],
-                select: [new SelectItemGroup("n", new SumIntegerGroup(Field(Table, column)))]
+                from: new FromEntity(table),
+                groupBy: [new GroupKey("k", new FieldString(table, "name"))],
+                select: [new SelectItemGroup("n", new SumIntegerGroup(Field(table, column)))]
             ),
             "having" => new MainGroupedQueryWithoutPagination(
-                from: new FromEntity(Table),
-                groupBy: [new GroupKey("k", new FieldString(Table, "name"))],
+                from: new FromEntity(table),
+                groupBy: [new GroupKey("k", new FieldString(table, "name"))],
                 having: new GreaterThanDecimalGroup(
-                    new SumIntegerGroup(Field(Table, column)),
+                    new SumIntegerGroup(Field(table, column)),
                     new LiteralInteger(0)
                 ),
                 select: [new SelectItemGroup("k", new KeyString("k"))]
             ),
             "total aggregate" => new MainTotalQuery(
-                from: new FromEntity(Table),
-                aggregate: [new SelectItemTotal("s", new SumIntegerTotal(Field(Table, column)))]
+                from: new FromEntity(table),
+                aggregate: [new SelectItemTotal("s", new SumIntegerTotal(Field(table, column)))]
             ),
             "count predicate" => new MainTotalQuery(
-                from: new FromEntity(Table),
+                from: new FromEntity(table),
                 aggregate: [new SelectItemTotal("n", new CountTotal(bad))]
             ),
             "window partition" => new MainPlainQueryWithoutPagination(
-                from: new FromEntity(Table),
+                from: new FromEntity(table),
                 select:
                 [
                     new SelectItemProjection(
                         "r",
                         new RowNumberProjection(
                             new OrderedWindow(
-                                [new OrderItemRow(new FieldInteger(Table, "id"))],
-                                [Field(Table, column)]
+                                [new OrderItemRow(new FieldInteger(table, "id"))],
+                                [Field(table, column)]
                             )
                         )
                     ),
                 ]
             ),
             "window order" => new MainPlainQueryWithoutPagination(
-                from: new FromEntity(Table),
+                from: new FromEntity(table),
                 select:
                 [
                     new SelectItemProjection(
                         "r",
                         new RankProjection(
-                            new OrderedWindow([new OrderItemRow(Field(Table, column))])
+                            new OrderedWindow([new OrderItemRow(Field(table, column))])
                         )
                     ),
                 ]
             ),
             "subquery where" => new MainPlainQueryWithoutPagination(
-                subqueries: [new SubqueryQuery("q", Ids(Table, column, new NotRow(bad)))],
+                subqueries: [new SubqueryQuery("q", Ids(table, new NotRow(bad)))],
                 from: new FromSubquery("q"),
                 select: [Id("q")]
             ),
             "subquery read by a subquery" => new MainPlainQueryWithoutPagination(
                 subqueries:
                 [
-                    new SubqueryQuery("q1", Ids(Table, "id")),
-                    new SubqueryQuery("q2", Ids("q1", column, new NotRow(Condition("q1", column)))),
+                    new SubqueryQuery("q1", Ids(table)),
+                    new SubqueryQuery("q2", Ids("q1", new NotRow(Condition("q1", column)))),
                 ],
                 from: new FromSubquery("q2"),
                 select: [Id("q2")]
             ),
             "first union input" => new MainCombinedQueryUnionAll([
-                Ids(Table, column, new NotRow(bad)),
-                Ids(Table, "id"),
+                Ids(table, new NotRow(bad)),
+                Ids(table),
             ]),
             "second union input" => new MainCombinedQueryUnionAll([
-                Ids(Table, "id"),
-                Ids(Table, column, new NotRow(bad)),
+                Ids(table),
+                Ids(table, new NotRow(bad)),
             ]),
-            "seed" => Tree(Ids(Table, column, new NotRow(bad)), Next(Table, "id")),
-            "next" => Tree(Ids(Table, "id", new NotRow(Condition(Table, "id"))), Next(Table, column)),
+            "seed" => Tree(Ids(table, new NotRow(bad)), Next(table, "id")),
+            "next" => Tree(Ids(table, new NotRow(Condition(table, "id"))), Next(table, column)),
             _ => new MainPlainQueryWithoutPagination(
-                from: new FromEntity(Table),
+                from: new FromEntity(table),
                 select:
                 [
                     new SelectItemProjection(
                         "id",
                         new CoalesceIntegerProjection([
                             new AddIntegerProjection([
-                                new AddIntegerProjection([Field(Table, column), new LiteralInteger(1)]),
+                                new AddIntegerProjection([Field(table, column), new LiteralInteger(1)]),
                                 new LiteralInteger(2),
                             ]),
                             new LiteralInteger(0),
