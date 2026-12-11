@@ -184,8 +184,9 @@ public sealed class TranslatedWindowTests(TranslatedCoverageFixtures fixtures)
         );
     }
 
-    // preceding 0 leaves no row before the current one, and following "all"
-    // is every row to the end of the partition.
+    // A side that is absent has no rows, so there is no row before the
+    // current one, and following "all" is every row to the end of the
+    // partition.
     [Fact]
     public void AFrameFromTheCurrentRowToTheEndOfThePartition()
     {
@@ -199,7 +200,7 @@ public sealed class TranslatedWindowTests(TranslatedCoverageFixtures fixtures)
                         null,
                         new WindowWithFrame(
                             [new OrderItemRow(Total), new OrderItemRow(RowId)],
-                            new Frame(0L, new All())
+                            new Frame(following: new All())
                         )
                     )
                 )
@@ -291,7 +292,7 @@ public sealed class TranslatedWindowTests(TranslatedCoverageFixtures fixtures)
                         null,
                         new WindowWithoutFrameWithRangeInteger(
                             [new OrderItemIntegerRow(Total)],
-                            new RangeInteger(new DistanceInteger(10L), new DistanceInteger(0L)),
+                            new RangeInteger(new DistanceInteger(10L)),
                             [Group]
                         )
                     )
