@@ -52,7 +52,7 @@ public sealed class ValidationValueRangeTests
         }
     }
 
-    [Theory(Skip = "The specification requires a literal count, offset, buckets or distance below its minimum to be invalid (Validation table: frame count 1 or more, literal offset 2 or more, buckets 1 or more, distances above zero), but the library builds the projection without any exception.")]
+    [Theory]
     [InlineData("offset", 0)]
     [InlineData("offset", -1)]
     [InlineData("buckets", 0)]
@@ -97,7 +97,7 @@ public sealed class ValidationValueRangeTests
         }
     }
 
-    [Theory(Skip = "The specification requires a literal range distance above zero (Validation table, 'each above zero'), but the library builds the projection with 0 and negative decimal distances without any exception.")]
+    [Theory]
     [InlineData("0")]
     [InlineData("-0.5")]
     [InlineData("-0.0000000000000000000000000001")]
@@ -167,7 +167,7 @@ public sealed class ValidationValueRangeTests
         }
     }
 
-    [Theory(Skip = "The specification requires a literal maxDepth of 1 or more (Validation table), but the library builds the projection with 0 or a negative maxDepth without any exception.")]
+    [Theory]
     [InlineData(0L)]
     [InlineData(-1L)]
     [InlineData(long.MinValue)]

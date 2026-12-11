@@ -19,9 +19,9 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // recursive subquery reads the subquery once, where it has a row of its own,
 // and gives the seed's columns; a parameter has one type and a value of it;
 // a regular expression is one of the dialect and has the group asked for; a
-// zone is a time zone name; a bound pagination, fraction, frame, range,
-// offset, buckets and maxDepth are in range. A failing query is an
-// ArgumentException.
+// zone is a time zone name; a pagination, fraction, frame, range, offset,
+// buckets and maxDepth are in range, written or bound. A failing query is
+// an ArgumentException.
 // Storage columns carry no nullability, so for an entity column only the
 // outer-join rule can be checked; subquery columns are checked exactly.
 internal sealed class QueryValidator
@@ -199,8 +199,9 @@ internal sealed class QueryValidator
         if (recursive.MaxDepth is IParameter depth)
         {
             Closed().Check(depth);
-            AtLeast(depth, 1, "maxDepth");
         }
+
+        AtLeast(recursive.MaxDepth, 1, "maxDepth");
 
         return columns;
     }
@@ -349,18 +350,39 @@ internal sealed class QueryValidator
         return (long)count;
     }
 
-    // A parameter that counts or measures something is bound to a value
-    // that is not below a minimum.
-    private void AtLeast(IParameter parameter, decimal minimum, string what)
+    // What counts or measures something is not below a minimum: a parameter
+    // by the value it is bound to, a literal by the one written. A count or
+    // a distance of zero has no literal, only a parameter is bound to it.
+    private void AtLeast(object amount, decimal minimum, string what)
     {
+        if (amount is IParameter parameter)
+        {
+            if (
+                _parameters.Read(parameter) is object value
+                && Convert.ToDecimal(value, null) < minimum
+            )
+            {
+                throw new ArgumentException(
+                    $"Parameter '{parameter.Param}' is the {what} and is bound to "
+                        + $"{value}, which is below {minimum}."
+                );
+            }
+
+            return;
+        }
+
+        object? written = amount is ILiteral literal ? Literals.Of(literal) : amount;
+
         if (
-            _parameters.Read(parameter) is object value
-            && Convert.ToDecimal(value, null) < minimum
+            written is long or decimal
+            && Convert.ToDecimal(written, null) is decimal number
+            && (number < minimum || number == 0)
         )
         {
             throw new ArgumentException(
-                $"Parameter '{parameter.Param}' is the {what} and is bound to {value}, "
-                    + $"which is below {minimum}."
+                minimum == 0
+                    ? $"The {what} is {number}, which is not above zero."
+                    : $"The {what} is {number}, which is below {minimum}."
             );
         }
     }
@@ -579,16 +601,14 @@ internal sealed class QueryValidator
                 CheckFraction(fraction);
             }
 
-            if (ModelNode.Optional(node, "Offset") is IParameter offset)
+            if (ModelNode.Optional(node, "Offset") is object offset)
             {
-                CheckParameter(offset);
-                validator.AtLeast(offset, 1, "offset of previous or next");
+                CheckAmount(offset, 1, "offset of previous or next");
             }
 
-            if (ModelNode.Optional(node, "Buckets") is IParameter buckets)
+            if (ModelNode.Optional(node, "Buckets") is object buckets)
             {
-                CheckParameter(buckets);
-                validator.AtLeast(buckets, 1, "number of buckets of ntile");
+                CheckAmount(buckets, 1, "number of buckets of ntile");
             }
 
             if (node is IOperator && Operator.Name(node.GetType()) is string name)
@@ -605,17 +625,22 @@ internal sealed class QueryValidator
             {
                 if (
                     node is not IType
-                    && ModelNode.Optional(node, side) is IParameter distance
+                    && ModelNode.Optional(node, side) is object distance
                 )
                 {
-                    CheckParameter(distance);
-                    validator.AtLeast(
-                        distance,
-                        0,
-                        "count of a frame or distance of a range"
-                    );
+                    CheckAmount(distance, 0, "count of a frame or distance of a range");
                 }
             }
+        }
+
+        private void CheckAmount(object amount, decimal minimum, string what)
+        {
+            if (amount is IParameter parameter)
+            {
+                CheckParameter(parameter);
+            }
+
+            validator.AtLeast(amount, minimum, what);
         }
 
         private void CheckZone(object zone)
