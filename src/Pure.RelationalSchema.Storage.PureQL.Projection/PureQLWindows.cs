@@ -78,21 +78,91 @@ public static class PureQLWindows
     )
         where TPartition : notnull
     {
+        return Windowed(rows, partitionBy, orderBy, peers, frame, result, null);
+    }
+
+    // The same for a result that reads nothing of the window but the row
+    // where reached is false for it: a window function under if, coalesce,
+    // and or or, which only the rows that reach it evaluate.
+    internal static IEnumerable<TResult> Over<TRow, TPartition, TPeer, TResult>(
+        this IEnumerable<TRow> rows,
+        Func<TRow, TPartition> partitionBy,
+        Func<IEnumerable<TRow>, IEnumerable<TRow>> orderBy,
+        Func<TRow, TPeer> peers,
+        PureQLFrame frame,
+        Func<PureQLWindow<TRow>, TResult> result,
+        Func<TRow, bool> reached
+    )
+        where TPartition : notnull
+    {
+        return Windowed(rows, partitionBy, orderBy, peers, frame, result, reached);
+    }
+
+    // While no row reaches the window function, nothing of the window is
+    // evaluated, not even the partition and sort keys, which could fail: the
+    // rows are only kept, and reached is evaluated for each. Once one row
+    // reaches it, the keys of every row are evaluated, to find its partition
+    // and its place there. When no row does, every row is given a window of
+    // all the rows, as they come.
+    private static IEnumerable<TResult> Windowed<TRow, TPartition, TPeer, TResult>(
+        IEnumerable<TRow> rows,
+        Func<TRow, TPartition> partitionBy,
+        Func<IEnumerable<TRow>, IEnumerable<TRow>> orderBy,
+        Func<TRow, TPeer> peers,
+        PureQLFrame frame,
+        Func<PureQLWindow<TRow>, TResult> result,
+        Func<TRow, bool>? reached
+    )
+        where TPartition : notnull
+    {
         Dictionary<TPartition, List<TRow>> partitions = [];
         List<List<TRow>> ordered = [];
+        List<TRow>? unreached = reached is null ? null : [];
 
         foreach (TRow row in rows)
         {
-            TPartition key = partitionBy(row);
-
-            if (!partitions.TryGetValue(key, out List<TRow>? partition))
+            if (unreached is null)
             {
-                partition = [];
-                partitions[key] = partition;
-                ordered.Add(partition);
+                Partitioned(partitions, ordered, partitionBy, row);
+                continue;
             }
 
-            partition.Add(row);
+            unreached.Add(row);
+
+            if (reached!(row))
+            {
+                foreach (TRow before in unreached)
+                {
+                    Partitioned(partitions, ordered, partitionBy, before);
+                }
+
+                unreached = null;
+            }
+        }
+
+        if (unreached is not null)
+        {
+            TRow[] all = [.. unreached];
+            int[] starts = new int[all.Length];
+            int[] ends = [.. Enumerable.Repeat(all.Length, all.Length)];
+
+            for (int i = 0; i < all.Length; i++)
+            {
+                yield return result(
+                    new PureQLWindow<TRow>(
+                        all,
+                        [],
+                        starts,
+                        ends,
+                        starts,
+                        i,
+                        0,
+                        all.Length - 1
+                    )
+                );
+            }
+
+            yield break;
         }
 
         foreach (List<TRow> partition in ordered)
@@ -156,6 +226,28 @@ public static class PureQLWindows
                 );
             }
         }
+    }
+
+    // Adds a row to its partition, which is new when no row before had its
+    // key.
+    private static void Partitioned<TRow, TPartition>(
+        Dictionary<TPartition, List<TRow>> partitions,
+        List<List<TRow>> ordered,
+        Func<TRow, TPartition> partitionBy,
+        TRow row
+    )
+        where TPartition : notnull
+    {
+        TPartition key = partitionBy(row);
+
+        if (!partitions.TryGetValue(key, out List<TRow>? partition))
+        {
+            partition = [];
+            partitions[key] = partition;
+            ordered.Add(partition);
+        }
+
+        partition.Add(row);
     }
 
     // The row a count of rows away from a row, or the end of the partition
