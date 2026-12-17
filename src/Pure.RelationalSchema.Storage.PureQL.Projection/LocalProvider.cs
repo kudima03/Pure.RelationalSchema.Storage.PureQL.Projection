@@ -42,6 +42,12 @@ internal static class LocalProvider
         BindingFlags.NonPublic | BindingFlags.Static
     )!;
 
+    // PureQLWindows.Over over a plain sequence, given what reaches the
+    // window function.
+    private static readonly MethodInfo ReachedOver = typeof(PureQLWindows)
+        .GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
+        .Single(method => method.Name == nameof(PureQLWindows.Over));
+
     public static object? Execute(Expression expression)
     {
         return Compile<object?>(Expression.Convert(InMemory(expression), typeof(object)))();
@@ -173,10 +179,55 @@ internal static class LocalProvider
             return Framed(
                 Linq.IsQueryOperator(node.Method) && !Linq.IsQueryable(arguments[0].Type)
                     ? Exactly(
-                        (MethodCallExpression)Linq.OverEnumerable(node.Method, arguments)
+                        Reached(
+                            (MethodCallExpression)Linq.OverEnumerable(
+                                node.Method,
+                                arguments
+                            )
+                        )
                     )
                     : Exactly(node.Update(Visit(node.Object), arguments))
             );
+        }
+
+        // A window function only some rows reach (QueryTree.Pass: window =>
+        // (window.Row, reaching ? value : default), reaching read in the row)
+        // given to the window operator with what reaches it apart, as a
+        // condition on the row, so that the operator evaluates nothing of
+        // the window, not even the keys of a row, while no row reaches it.
+        private static MethodCallExpression Reached(MethodCallExpression call)
+        {
+            if (
+                call.Method.DeclaringType != typeof(PureQLWindows)
+                || call.Arguments[^1]
+                    is not LambdaExpression
+                    {
+                        Body: NewExpression
+                        {
+                            Arguments: [_, ConditionalExpression value],
+                        } pair,
+                    } result
+            )
+            {
+                return call;
+            }
+
+            ParameterExpression window = result.Parameters[0];
+            ParameterExpression current = Expression.Parameter(
+                window.Type.GetGenericArguments()[0],
+                "row"
+            );
+            Expression? reaching = CurrentRow.Of(window, current, value.Test);
+
+            return
+                reaching is null
+                || CurrentRow.Of(window, current, pair.Arguments[0]) is null
+                || CurrentRow.Of(window, current, value.IfFalse) is null
+                ? call
+                : Expression.Call(
+                    ReachedOver.MakeGenericMethod(call.Method.GetGenericArguments()),
+                    [.. call.Arguments, Expression.Lambda(reaching, current)]
+                );
         }
 
         // A sum, a mean or a count over the rows of a window's frame, read
@@ -365,6 +416,49 @@ internal static class LocalProvider
             }
 
             return table;
+        }
+    }
+
+    // An expression of a window's result read in the current row: every
+    // window.Row replaced by the row, or null when it reads anything else of
+    // the window.
+    private sealed class CurrentRow : ExpressionVisitor
+    {
+        private readonly ParameterExpression _window;
+
+        private readonly ParameterExpression _row;
+
+        private bool _other;
+
+        private CurrentRow(ParameterExpression window, ParameterExpression row)
+        {
+            _window = window;
+            _row = row;
+        }
+
+        public static Expression? Of(
+            ParameterExpression window,
+            ParameterExpression row,
+            Expression expression
+        )
+        {
+            CurrentRow current = new(window, row);
+            Expression read = current.Visit(expression);
+            return current._other ? null : read;
+        }
+
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            return node.Expression == _window
+                && node.Member.Name == nameof(PureQLWindow<>.Row)
+                ? _row
+                : base.VisitMember(node);
+        }
+
+        protected override Expression VisitParameter(ParameterExpression node)
+        {
+            _other |= node == _window;
+            return node;
         }
     }
 

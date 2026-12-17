@@ -170,10 +170,7 @@ public sealed class LazyEvaluationEdgeTests
 
     // select: if(equal(a.id, 99), <window over big * id>, 0). No row has the
     // id 99, so the window function and its keys are never evaluated.
-    [Theory(
-        Skip = "The partitionBy and orderBy keys of a window function in a branch "
-            + "of if that is not taken are evaluated for every row. Issue #326"
-    )]
+    [Theory]
     [InlineData("row number partitioned by the product")]
     [InlineData("row number ordered by the product")]
     [InlineData("count partitioned by the product")]
