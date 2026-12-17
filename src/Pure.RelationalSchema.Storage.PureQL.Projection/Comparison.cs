@@ -118,7 +118,11 @@ internal static class Comparison
             ),
             Expression.MakeBinary(
                 order,
-                Expression.Call(CompareOrdinal, left, right),
+                Expression.Call(
+                    CompareOrdinal,
+                    Typed.ValueOf(left),
+                    Typed.ValueOf(right)
+                ),
                 Expression.Constant(0)
             )
         );
