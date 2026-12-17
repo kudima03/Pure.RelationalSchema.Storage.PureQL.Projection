@@ -177,7 +177,12 @@ internal sealed class Simplifier : ExpressionVisitor
     }
 
     // A lifted operation over null is null (an ordering comparison false);
-    // over values that cannot be null it is the plain operation.
+    // over values that cannot be null it is the plain operation. A comparison
+    // evaluates both its operands, so one with null is false only where its
+    // other operand cannot fail; otherwise it stays, with the null on the
+    // right: compiled, a lifted comparison of a type with operators of its
+    // own (decimal, dates and times) does not evaluate its right operand
+    // where the left one is null.
     private static Expression Lifted(BinaryExpression node)
     {
         bool overNull =
@@ -186,7 +191,11 @@ internal sealed class Simplifier : ExpressionVisitor
 
         return overNull && node.IsLiftedToNull ? Expression.Constant(null, node.Type)
             : overNull && node.IsLifted && IsOrdering(node.NodeType)
-                ? Expression.Constant(false)
+                ? Typed.Unfailing(node.Left) && Typed.Unfailing(node.Right)
+                    ? Expression.Constant(false)
+                : node.Left is ConstantExpression { Value: null }
+                    ? Expression.MakeBinary(Mirrored(node.NodeType), node.Right, node.Left)
+                : node
             : Equality(node)
                 ?? (
                     node.IsLifted
@@ -200,12 +209,21 @@ internal sealed class Simplifier : ExpressionVisitor
                 );
     }
 
-    // A value that cannot be null is never equal to null.
+    // A value that cannot be null is never equal to null, once it is
+    // evaluated: only one that cannot fail is dropped.
     private static Expression? Equality(BinaryExpression node)
     {
         bool againstNull =
-            (IsNull(node.Left) && Plain(node.Right) is not null)
-            || (IsNull(node.Right) && Plain(node.Left) is not null);
+            (
+                IsNull(node.Left)
+                && Plain(node.Right) is Expression right
+                && Typed.Unfailing(right)
+            )
+            || (
+                IsNull(node.Right)
+                && Plain(node.Left) is Expression left
+                && Typed.Unfailing(left)
+            );
 
         return againstNull
             && node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual
@@ -524,6 +542,15 @@ internal sealed class Simplifier : ExpressionVisitor
     private static bool IsPure(Type owner)
     {
         return Pure.Contains(owner) || Nullable.GetUnderlyingType(owner) is not null;
+    }
+
+    // The comparison that holds with the operands swapped.
+    private static ExpressionType Mirrored(ExpressionType type)
+    {
+        return type == ExpressionType.GreaterThan ? ExpressionType.LessThan
+            : type == ExpressionType.GreaterThanOrEqual ? ExpressionType.LessThanOrEqual
+            : type == ExpressionType.LessThan ? ExpressionType.GreaterThan
+            : ExpressionType.GreaterThanOrEqual;
     }
 
     private static bool IsOrdering(ExpressionType type)

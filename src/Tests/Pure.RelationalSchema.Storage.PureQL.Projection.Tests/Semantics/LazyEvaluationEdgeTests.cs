@@ -192,10 +192,7 @@ public sealed class LazyEvaluationEdgeTests
     // A comparison evaluates both its operands: dateAddMonths(9999-12-31, id)
     // is beyond the last date for every row, whatever the other operand is,
     // even null.
-    [Theory(
-        Skip = "An ordering comparison with a null literal is folded to false "
-            + "without evaluating its other operand. Issue #327"
-    )]
+    [Theory]
     [InlineData("greaterThan", false)]
     [InlineData("greaterThan", true)]
     [InlineData("greaterThanOrEqual", false)]
@@ -226,6 +223,70 @@ public sealed class LazyEvaluationEdgeTests
     {
         _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
             Selected(Compared(comparison, nullOnTheLeft, new LiteralDateNullable()))
+        );
+    }
+
+    // dateAddMonths(9999-12-31, 1) of literals cannot be folded, as it fails;
+    // it is not null, and a value that cannot be null is never equal to null,
+    // but the comparison still evaluates it.
+    [Theory]
+    [InlineData("greaterThan", false)]
+    [InlineData("greaterThan", true)]
+    [InlineData("lessThanOrEqual", false)]
+    [InlineData("lessThanOrEqual", true)]
+    [InlineData("equal", false)]
+    [InlineData("equal", true)]
+    [InlineData("notEqual", false)]
+    [InlineData("notEqual", true)]
+    public void ComparisonWithANullLiteralEvaluatesAFailingComputationOfLiterals(
+        string comparison,
+        bool nullOnTheLeft
+    )
+    {
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Selected(
+                Compared(
+                    comparison,
+                    nullOnTheLeft,
+                    new LiteralDateNullable(),
+                    new LiteralInteger(1)
+                )
+            )
+        );
+    }
+
+    // Strings and booleans the same: asString(dateAddMonths(9999-12-31, id))
+    // and equal(dateAddMonths(9999-12-31, id), d) fail in every row.
+    [Theory]
+    [InlineData("greaterThan", "string", false)]
+    [InlineData("greaterThan", "string", true)]
+    [InlineData("lessThanOrEqual", "string", false)]
+    [InlineData("lessThanOrEqual", "string", true)]
+    [InlineData("greaterThan", "boolean", false)]
+    [InlineData("greaterThan", "boolean", true)]
+    [InlineData("lessThanOrEqual", "boolean", false)]
+    [InlineData("lessThanOrEqual", "boolean", true)]
+    public void OrderingOfStringsOrBooleansWithANullLiteralEvaluatesTheOtherOperand(
+        string comparison,
+        string type,
+        bool nullOnTheLeft
+    )
+    {
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Selected(OrderedWithNull(comparison, type, nullOnTheLeft))
+        );
+    }
+
+    // A comparison of a field with a null literal reads nothing that fails,
+    // and is false.
+    [Theory]
+    [InlineData("greaterThan")]
+    [InlineData("lessThanOrEqual")]
+    public void OrderingOfAFieldWithANullLiteralIsFalse(string comparison)
+    {
+        Assert.Equal(
+            ["False", "False"],
+            Selected(Ordered(comparison, new FieldInteger(A, "n")))
         );
     }
 
@@ -296,17 +357,18 @@ public sealed class LazyEvaluationEdgeTests
         return new IfIntegerProjection(function, new LiteralInteger(0), taken);
     }
 
-    // comparison(dateAddMonths(9999-12-31, id), other), or with other on the
-    // left.
+    // comparison(dateAddMonths(9999-12-31, months), other), or with other on
+    // the left; the months are the id of the row unless given.
     private static ExprProjection Compared(
         string comparison,
         bool otherOnTheLeft,
-        DateNullableProjection other
+        DateNullableProjection other,
+        IntegerProjection? months = null
     )
     {
         DateNullableProjection beyond = new DateAddMonthsDateProjection(
             new LiteralDate(new DateOnly(9999, 12, 31)),
-            new FieldInteger(A, "id")
+            months ?? new FieldInteger(A, "id")
         );
         DateNullableProjection left = otherOnTheLeft ? other : beyond;
         DateNullableProjection right = otherOnTheLeft ? beyond : other;
@@ -320,6 +382,54 @@ public sealed class LazyEvaluationEdgeTests
             "equal" => new EqualDateProjection(left, right),
             _ => new NotEqualDateProjection(left, right),
         };
+    }
+
+    // comparison(other, null) of strings or booleans, or with null on the
+    // left, other failing in every row.
+    private static ExprProjection OrderedWithNull(
+        string comparison,
+        string type,
+        bool nullOnTheLeft
+    )
+    {
+        DateAddMonthsDateProjection beyond = new(
+            new LiteralDate(new DateOnly(9999, 12, 31)),
+            new FieldInteger(A, "id")
+        );
+
+        if (type == "string")
+        {
+            StringNullableProjection text = new AsStringDateStringProjection(beyond);
+            StringNullableProjection none = new LiteralStringNullable();
+            StringNullableProjection left = nullOnTheLeft ? none : text;
+            StringNullableProjection right = nullOnTheLeft ? text : none;
+
+            return comparison == "greaterThan"
+                ? new GreaterThanStringProjection(left, right)
+                : new LessThanOrEqualStringProjection(left, right);
+        }
+
+        BooleanNullableProjection flag = new EqualDateProjection(
+            beyond,
+            new FieldDate(A, "d")
+        );
+        BooleanNullableProjection nothing = new LiteralBooleanNullable();
+        BooleanNullableProjection first = nullOnTheLeft ? nothing : flag;
+        BooleanNullableProjection second = nullOnTheLeft ? flag : nothing;
+
+        return comparison == "greaterThan"
+            ? new GreaterThanBooleanProjection(first, second)
+            : new LessThanOrEqualBooleanProjection(first, second);
+    }
+
+    // comparison(field, null) of integers.
+    private static ExprProjection Ordered(string comparison, FieldInteger field)
+    {
+        LiteralIntegerNullable none = new();
+
+        return comparison == "greaterThan"
+            ? new GreaterThanDecimalProjection(field, none)
+            : new LessThanOrEqualDecimalProjection(field, none);
     }
 
     // "a|b" for every pair of the join, in order.

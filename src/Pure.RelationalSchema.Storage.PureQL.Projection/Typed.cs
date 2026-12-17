@@ -240,12 +240,16 @@ internal static class Typed
     // Whether evaluating a value cannot fail, so it need not be evaluated
     // where its value is not needed: a constant, a parameter, or a member of
     // one (a field of a row, a captured parameter's value), but a member of a
-    // nullable (its Value), which fails on null.
+    // nullable (its Value), which fails on null; also one converted to its
+    // nullable type.
     public static bool Unfailing(Expression value)
     {
         return value switch
         {
             ConstantExpression or ParameterExpression => true,
+            UnaryExpression { NodeType: ExpressionType.Convert, Method: null } convert
+                when Nullable.GetUnderlyingType(convert.Type) == convert.Operand.Type =>
+                Unfailing(convert.Operand),
             MemberExpression { Expression: Expression owner } =>
                 Nullable.GetUnderlyingType(owner.Type) is null
                 && Unfailing(owner),
