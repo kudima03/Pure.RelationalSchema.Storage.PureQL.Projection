@@ -107,10 +107,7 @@ public sealed class LazyEvaluationEdgeTests
 
     // where: year(a.dt, zone) > 2000 after an inner join on id. Row 2 matches
     // no joined row, so its year, beyond 9999 in Tokyo, is never computed.
-    [Fact(
-        Skip = "A where condition reading a datetime in a literal zone is moved "
-            + "below the joins and evaluated for rows they drop. Issue #324"
-    )]
+    [Fact]
     public void WhereReadingALiteralZoneIsNotEvaluatedForARowTheJoinDrops()
     {
         Assert.Equal(
@@ -119,10 +116,7 @@ public sealed class LazyEvaluationEdgeTests
         );
     }
 
-    [Fact(
-        Skip = "A where condition reading a datetime in a zone parameter is moved "
-            + "below the joins and evaluated for rows they drop. Issue #324"
-    )]
+    [Fact]
     public void WhereReadingAZoneParameterIsNotEvaluatedForARowTheJoinDrops()
     {
         Assert.Equal(
