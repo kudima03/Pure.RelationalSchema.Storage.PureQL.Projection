@@ -464,7 +464,8 @@ internal sealed class QueryTree
     // full both, with an all-null source row for the missing side. An and-ed
     // condition of on (or of where, moved into an inner join) that equates
     // an expression over the rows so far with one over the joined source is
-    // a join key. With keys the join is a hash join on them, which costs the
+    // a join key, unless it may fail and a condition comes before it. With
+    // keys the join is a hash join on them, which costs the
     // rows of both sides rather than their product: Join for inner, GroupJoin
     // then DefaultIfEmpty for an outer side, the other conditions filtering
     // the pairs; full is the left join plus the joined rows whose group of
@@ -490,10 +491,18 @@ internal sealed class QueryTree
         );
         List<(object Left, object Right)> keys = [];
         List<object> rest = [];
+        bool first = true;
 
+        // and evaluates a condition only for the pairs no condition before it
+        // is false for, while a hash join evaluates its keys for every row of
+        // either side. So an equality that may fail is a key only as the first
+        // condition; after it, it filters the pairs with the other conditions.
         foreach (object condition in Conjuncts(join.On).Concat(conditions))
         {
-            if (KeySides(condition, source) is (object l, object r))
+            bool key = first || !MayFail(condition);
+            first = false;
+
+            if (key && KeySides(condition, source) is (object l, object r))
             {
                 keys.Add((l, r));
             }

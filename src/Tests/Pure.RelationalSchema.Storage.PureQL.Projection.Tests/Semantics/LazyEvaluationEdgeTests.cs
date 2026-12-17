@@ -64,10 +64,7 @@ public sealed class LazyEvaluationEdgeTests
     // on: and(equal(a.n, 5), equal(asInteger(a.s), b.id)). Row 2 has n = 0,
     // so the and stops there and never reads its s; row 1 reads "3". A left
     // join keeps row 2 unmatched, also when there is no joined row at all.
-    [Theory(
-        Skip = "An equality after a false condition of join.on is taken as a "
-            + "hash key and evaluated for every row. Issue #323"
-    )]
+    [Theory]
     [InlineData(JoinKind.Inner, false, new[] { "1|3" })]
     [InlineData(JoinKind.Left, false, new[] { "1|3", "2|" })]
     [InlineData(JoinKind.Left, true, new[] { "1|", "2|" })]
