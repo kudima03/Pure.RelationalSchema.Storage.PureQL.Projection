@@ -53,7 +53,7 @@ The library is **not AOT-compatible** (`IsAotCompatible = false`): operands are 
 
 **Package validation:** `EnablePackageValidation = true` with `PackageValidationBaselineVersion` set in the csproj. Breaking API changes fail `dotnet pack`.
 
-**Target framework:** net11.0 only (the model's C# 15 unions need it). `CompatibilitySuppressions.xml` records the dropped target frameworks for package validation.
+**Target framework:** net11.0 only (the model's C# 15 unions need it).
 
 **Publishing:** triggered by pushing a semver tag matching `*.*.*`. The tag value becomes the `PackageVersion`.
 
