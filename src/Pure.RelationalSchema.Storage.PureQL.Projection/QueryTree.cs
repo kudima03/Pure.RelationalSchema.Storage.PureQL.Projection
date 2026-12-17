@@ -41,7 +41,9 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 internal sealed class QueryTree
 {
     // The operators that give a value, or null, for every value of their
-    // operands, so evaluating one is never an execution error.
+    // operands, so evaluating one is never an execution error; but a part of
+    // an instant read in a zone fails where the zone moves its local date out
+    // of the calendar (KeepsDates).
     private static readonly HashSet<string> Unfailing =
     [
         "And",
@@ -1375,9 +1377,9 @@ internal sealed class QueryTree
     }
 
     // Whether evaluating a condition can be an execution error: it holds an
-    // operator that is not one of those defined for every value, or one that
-    // computes its zone.
-    private static bool MayFail(object condition)
+    // operator that is not one of those defined for every value, or one
+    // whose zone may move the local date of an instant out of the calendar.
+    private bool MayFail(object condition)
     {
         return ModelNode
             .Nodes(condition, _ => true)
@@ -1385,10 +1387,31 @@ internal sealed class QueryTree
                 Operator.Name(node.GetType()) is string name
                 && (
                     !Unfailing.Contains(name)
-                    || ModelNode.Optional(node, "Zone")
-                        is not (null or ILiteral or IParameter)
+                    || (
+                        ModelNode.Optional(node, "Zone") is object zone
+                        && !KeepsDates(zone)
+                    )
                 )
             );
+    }
+
+    // Whether a zone keeps the local date of every instant within the years
+    // 0001-9999, so that reading a part of an instant in it cannot fail: a
+    // literal or a parameter that is null or names such a zone, as UTC. A
+    // zone computed for a row may be any.
+    private bool KeepsDates(object zone)
+    {
+        static bool keeps(object? name)
+        {
+            return name is not string text || ZoneClock.KeepsDates(text);
+        }
+
+        return zone switch
+        {
+            ILiteral literal => keeps(Literals.Of(literal)),
+            IParameter parameter => keeps(_document.Value(parameter)),
+            _ => false,
+        };
     }
 
     private static IEnumerable<object> Conjuncts(object condition)

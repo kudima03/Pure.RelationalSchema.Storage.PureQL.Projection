@@ -54,6 +54,24 @@ internal static class ZoneClock
             );
     }
 
+    // Whether the local date of every instant is within the years 0001-9999
+    // in a zone, as in UTC: the zone is never behind UTC near the first
+    // instant nor ahead of it near the last. Only the instants within Widest
+    // of either end can leave the calendar, and an offset stays in force for
+    // longer than that (see Step), so the offsets at the ends of those two
+    // stretches are all the offsets in them.
+    public static bool KeepsDates(string zone)
+    {
+        TimeZoneInfo clock = Of(zone);
+        long first = DateTime.MinValue.Ticks;
+        long last = DateTime.MaxValue.Ticks;
+
+        return Offset(clock, first) >= 0
+            && Offset(clock, first + Widest) >= 0
+            && Offset(clock, last - Widest) <= 0
+            && Offset(clock, last) <= 0;
+    }
+
     // The local date and time of an instant: the instant shifted by the offset
     // the zone has at that instant. A local date outside the years 0001-9999
     // is an execution error.

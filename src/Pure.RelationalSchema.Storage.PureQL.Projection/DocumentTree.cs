@@ -127,6 +127,12 @@ internal sealed class DocumentTree(
         return _parameters.Value(parameter);
     }
 
+    // The value a parameter is bound to.
+    public object? Value(IParameter parameter)
+    {
+        return _parameters.Read(parameter);
+    }
+
     private CompiledQuery Query(QueryShape query, QueryUse use)
     {
         return query switch
