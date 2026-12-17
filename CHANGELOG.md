@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.1.0-preview.7.1.3] — 2026-12-17
+
+### Fixed
+
+Cases where a query failed, or ended the process, although the specification
+asks for a result:
+
+- A query with nested string operators, `concat` for instance, held its
+  operand twice at every level, so the tree doubled with each one. About 20
+  nested levels took tens of seconds and ended in a stack overflow, which
+  cannot be caught: one query ended the host process. The same held for
+  `nullIfEqual` of any type. The operand is now held once and the tree grows
+  with the number of operators: 12 nested `concat` of a nullable field are 89
+  nodes of the tree, not 32,819, and 1,050 characters of SQL, not 1,458,437.
+  A chain of `extractRegex` still grows with the square of its length (#325).
+- An equality of `on` that can fail, `asInteger` of a text for instance, was
+  made a key of the hash join wherever it stood in the `and`, so it was
+  evaluated also for the rows an earlier condition of the same `and` excludes,
+  and failed the query. It is a key only if it is the first condition or
+  cannot fail; any other filters the pairs (#323).
+- A `where` condition reading a part of a datetime (`year` to `microsecond`)
+  in a zone given as a literal or a parameter was moved below the joins and
+  failed for a row they drop, when the local date of the instant lies outside
+  the years 0001 to 9999. Such a condition stays after the joins unless the
+  zone keeps every date, as UTC does (#324).
+- The partition and sort keys of a window function under `if`, `coalesce`,
+  `and` or `or` were evaluated for every row, so a key that fails failed the
+  query although no row reaches the function. Nothing of the window is now
+  evaluated until a row reaches it (#326).
+- An ordering comparison (`greaterThan`, `lessThan` and the like) with a null
+  literal was folded to `false` when the tree was built, which hid the error
+  of its other operand. It is folded only where that operand cannot fail; the
+  same for `equal` of a value that cannot be null with a null literal. Not
+  covered: translated, `greaterThan` and `lessThan` with a null literal still
+  hide the error, as PostgreSQL drops the comparison without evaluating the
+  operand, and in memory a null column on the left still skips the right
+  operand (#327; #304 stays open).
+
 ## [0.1.0-preview.7.1.2] — 2026-12-11
 
 ### Fixed
