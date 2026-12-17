@@ -261,7 +261,7 @@ Everything a tree of specification `0.1.0-preview.2.0.1` held has the shape it h
 | `abs`, `sign` | `Math.Abs(value)`, `(long)Math.Sign(value)` |
 | `greatest`, `least` | numbers `Math.Max` / `Math.Min` folded; other types `new[] { a, b, ... }.Max()` / `.Min()`, strings with `StringComparer.Ordinal` |
 | `power` … `atan2` | `PureQLMath.Power(operand, exponent)`, …; `pi` is the decimal constant |
-| `nullIfEqual` | `left == right ? null : left` |
+| `nullIfEqual` | `left == null \|\| left == right ? null : left`, `left` checked and read apart as a lifted operator's operand is (see below); a `right` that may fail is evaluated where `left` is null too, as `(left == null ? right == right : left == right) ? null : left` |
 | `concat`, `concatWith` | `string.Concat` folded; `PureQLText.ConcatWith(separator, new[] { a, b, ... })` |
 | `contains`, `startsWith`, `endsWith` | `operand != null && pattern != null && operand.Contains(pattern)`, `.StartsWith(pattern, StringComparison.Ordinal)`, `.EndsWith(pattern, StringComparison.Ordinal)` |
 | `normalize` | `operand.Normalize(NormalizationForm.FormC)` (`FormD`, `FormKC`, `FormKD`) |
@@ -275,7 +275,7 @@ Everything a tree of specification `0.1.0-preview.2.0.1` held has the shape it h
 | `asDate`, `asTime`, `asDatetime` | `DateOnly.FromDateTime(instant)`, `TimeOnly.FromDateTime(instant)`, `date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)`; with a zone `PureQLTime.LocalDate`, `LocalTime`, `DatetimeFromParts(date, TimeOnly.MinValue, zone)`; of a string `PureQLConversions.AsDate(text)`, … |
 | other conversions | `PureQLConversions.AsString(value)`, `AsInteger(text)`, …, `TryAsInteger(text)`, …; `asDecimal` of an integer is `(decimal?)value`; `asNullable` is the value |
 
-Every lifted operator checks its operands for `null` around these (`operand == null || zone == null ? null : ...`), also the operands named by their role and a zone.
+Every lifted operator checks its operands for `null` around these (`operand == null || zone == null ? null : ...`), also the operands named by their role and a zone. An operand that is itself lifted, an `if` with a `null` branch or a `nullIfEqual` is checked and read through its parts, so the tree holds it once: `upper(concat(s, "a"))` is `s == null ? null : PureQLText.Upper(string.Concat(s, "a"))`, and a chain of operators grows with its length, not twice at every level. The same holds for `contains`, `startsWith`, `endsWith`, the regular expressions and the comparisons of strings. A value an operator cannot see through, such as `coalesce`, `extractRegex` (null where nothing matches) or `tryAs…`, is checked and read whole, so it is held twice.
 
 ### Running a query
 

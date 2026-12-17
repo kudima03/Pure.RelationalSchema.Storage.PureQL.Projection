@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Pure.RelationalSchema.Storage.Abstractions;
 using Pure.RelationalSchema.Storage.PureQL.Projection.Tests.Data;
 using PureQL.CSharp.Model;
+using PureQL.CSharp.Model.Fields;
 using PureQL.CSharp.Model.Literals;
 using PureQL.CSharp.Model.RowExpressions;
 
@@ -163,6 +164,30 @@ public sealed class FilteredSchemaTreeTests
                 + ".Select(p => ((String.IsNullOrEmpty(p.Cells[name].Value.TextValue) "
                 + "? null : p.Cells[name].Value.TextValue)))",
             TreeText.Full(Tree(Staff.Names(), ("people", Staff.RedTeam)))
+        );
+    }
+
+    // An operator over a nullable string cell checks the read for null and
+    // passes it whole: the read keeps its shape.
+    [Fact]
+    public void OperatorOverANullableStringCellHoldsTheCellRead()
+    {
+        Assert.Equal(
+            "[people].Where(people => (((people[team] == null) ? null : "
+                + "PureQLText.Upper(people[team])) == \"RED\"))"
+                + ".Select(p => (p[name]))",
+            Query(
+                Staff.Names(),
+                (
+                    "people",
+                    new EqualStringRow(
+                        new UpperStringNullableRow(
+                            new FieldStringNullable("people", "team")
+                        ),
+                        new LiteralString("RED")
+                    )
+                )
+            )
         );
     }
 

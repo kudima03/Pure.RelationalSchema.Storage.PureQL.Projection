@@ -268,15 +268,20 @@ internal static class Text
             Functions.Call(
                 typeof(PureQLText),
                 nameof(PureQLText.MatchesRegex),
-                operand,
+                Typed.ValueOf(operand),
                 scope.Compile(ModelNode.Child(node, "Pattern"))
             )
         );
     }
 
+    // The operand is checked and read apart, as a lifted operator reads it.
+    // Its result is null when nothing matches, so an extractRegex over
+    // another one still checks that result, and a chain of them grows by
+    // the length of the chain at each level.
     public static Expression ExtractRegex(object node, Scope scope)
     {
         Expression operand = scope.Compile(ModelNode.Child(node, "Operand"));
+        Expression value = Typed.ValueOf(operand);
         Expression pattern = scope.Compile(ModelNode.Child(node, "Pattern"));
 
         return Expression.Condition(
@@ -286,14 +291,14 @@ internal static class Text
                 ? Functions.Call(
                     typeof(PureQLText),
                     nameof(PureQLText.ExtractRegex),
-                    operand,
+                    value,
                     pattern,
                     Typed.As(scope.Compile(group), typeof(long))
                 )
                 : Functions.Call(
                     typeof(PureQLText),
                     nameof(PureQLText.ExtractRegex),
-                    operand,
+                    value,
                     pattern
                 )
         );
@@ -350,7 +355,8 @@ internal static class Text
         );
     }
 
-    // A condition on two strings that is false when either is null.
+    // A condition on two strings that is false when either is null; each is
+    // checked and read apart, as a lifted operator reads it.
     private static Expression Matched(
         object node,
         Scope scope,
@@ -365,7 +371,7 @@ internal static class Text
                 Expression.Not(Typed.IsNull(operand)),
                 Expression.Not(Typed.IsNull(pattern))
             ),
-            match(operand, pattern)
+            match(Typed.ValueOf(operand), Typed.ValueOf(pattern))
         );
     }
 

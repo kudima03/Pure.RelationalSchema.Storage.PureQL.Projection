@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Reflection;
 
 namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 
@@ -73,9 +74,13 @@ internal static class Typed
     // which would double the tree at every level of nesting: a conditional
     // with a null branch is null when it takes that branch or its other branch
     // is null, a lifted arithmetic operation or conversion when an operand is.
+    // The largest or the smallest of a list is null only when every item
+    // is, as LINQ skips null items.
     public static Expression IsNull(Expression value)
     {
         return Plain(value) is not null ? Expression.Constant(false)
+            : Extreme(value) is NewArrayExpression items
+                ? items.Expressions.Select(IsNull).Aggregate(Expression.AndAlso)
             : Nested(value) is not Expression nested
                 ? Expression.Equal(value, Expression.Constant(null, value.Type))
             : nested switch
@@ -111,11 +116,11 @@ internal static class Typed
             {
                 ConditionalExpression choice when IsNullConstant(choice.IfTrue) => As(
                     ValueOf(choice.IfFalse),
-                    Nullable.GetUnderlyingType(value.Type)!
+                    Underlying(value.Type)
                 ),
                 ConditionalExpression choice => As(
                     ValueOf(choice.IfTrue),
-                    Nullable.GetUnderlyingType(value.Type)!
+                    Underlying(value.Type)
                 ),
                 BinaryExpression lifted => Expression.MakeBinary(
                     lifted.NodeType,
@@ -141,12 +146,47 @@ internal static class Typed
             && convert.Method is null
             && convert.Operand.Type == Nullable.GetUnderlyingType(value.Type)
                 ? convert.Operand
+            : value.Type == typeof(string) && NeverNull(value) ? value
             : null;
     }
 
-    // A nullable value of a value type that holds a conditional and that
-    // IsNull and ValueOf take apart: a conditional with a null branch, a
-    // lifted arithmetic operation or a conversion between nullable types.
+    // A string that is never null: a constant, or the result of a function
+    // declared to return one whatever its arguments (string.Concat and the
+    // functions of this library but extractRegex). A lifted string operator
+    // applies one to the values of its operands, so its non-null branch is
+    // one of these, and IsNull does not repeat it.
+    private static bool NeverNull(Expression value)
+    {
+        return value switch
+        {
+            ConstantExpression constant => constant.Value is not null,
+            MethodCallExpression call => new NullabilityInfoContext()
+                .Create(call.Method.ReturnParameter)
+                .ReadState
+                == NullabilityState.NotNull,
+            _ => false,
+        };
+    }
+
+    // The items of the largest or the smallest of a list, the greatest or
+    // least of strings (of other types it is not null).
+    private static NewArrayExpression? Extreme(Expression value)
+    {
+        return value is MethodCallExpression call
+            && call.Method.DeclaringType == typeof(Enumerable)
+            && call.Method.Name is nameof(Enumerable.Max) or nameof(Enumerable.Min)
+            && call.Arguments[0] is NewArrayExpression items
+            ? items
+            : null;
+    }
+
+    // A nullable value that holds a conditional and that IsNull and ValueOf
+    // take apart: of a value type, a conditional with a null branch, a lifted
+    // arithmetic operation or a conversion between nullable types; of a
+    // string, the one reference type of a value, a conditional with a null
+    // branch (a lifted string operation, nullIfEqual, if), but the read of a
+    // nullable string cell, null for empty text, which keeps the shape a
+    // provider recognizes.
     private static Expression? Nested(Expression value)
     {
         bool parts = value switch
@@ -162,10 +202,27 @@ internal static class Typed
             _ => false,
         };
 
-        return parts && Nullable.GetUnderlyingType(value.Type) is not null
-            && Conditionals.In(value)
+        return parts
+            && (
+                Nullable.GetUnderlyingType(value.Type) is not null
+                    ? Conditionals.In(value)
+                    : !IsTextRead(value)
+            )
             ? value
             : null;
+    }
+
+    // The read of a nullable string cell: IsNullOrEmpty(text) ? null : text.
+    private static bool IsTextRead(Expression value)
+    {
+        return value is ConditionalExpression { Test: MethodCallExpression test } read
+            && test.Method.Name == nameof(string.IsNullOrEmpty)
+            && test.Arguments[0] == read.IfFalse;
+    }
+
+    private static Type Underlying(Type type)
+    {
+        return Nullable.GetUnderlyingType(type) ?? type;
     }
 
     private static bool IsNullConstant(Expression value)
@@ -178,6 +235,22 @@ internal static class Typed
         return second is ConstantExpression { Value: false } ? first
             : first is ConstantExpression { Value: false } ? second
             : Expression.OrElse(first, second);
+    }
+
+    // Whether evaluating a value cannot fail, so it need not be evaluated
+    // where its value is not needed: a constant, a parameter, or a member of
+    // one (a field of a row, a captured parameter's value), but a member of a
+    // nullable (its Value), which fails on null.
+    public static bool Unfailing(Expression value)
+    {
+        return value switch
+        {
+            ConstantExpression or ParameterExpression => true,
+            MemberExpression { Expression: Expression owner } =>
+                Nullable.GetUnderlyingType(owner.Type) is null
+                && Unfailing(owner),
+            _ => false,
+        };
     }
 
     public static Expression Test(Expression condition)

@@ -263,6 +263,27 @@ public sealed class LazyEvaluationTests
         );
     }
 
+    // Also when left is computed: nullIfEqual(m, 1) is null in row 1, where
+    // the right operand divides by zero.
+    [Fact]
+    public void NullIfEqualEvaluatesTheRightOperandOfAComputedNullLeft()
+    {
+        _ = Assert.Throws<DivideByZeroException>(() =>
+            Select(
+                new NullIfEqualIntegerNullableProjection(
+                    new NullIfEqualIntegerNullableProjection(
+                        new FieldIntegerNullable(T, "m"),
+                        new LiteralInteger(1)
+                    ),
+                    new DivideDecimalProjection(
+                        [new FieldDecimal(T, "x"), new FieldDecimal(T, "n")]
+                    )
+                ),
+                lastId: 1
+            )
+        );
+    }
+
     // The guard of the specification: divide by nullIfEqual(divisor, 0), and
     // coalesce the null that results.
     [Fact]

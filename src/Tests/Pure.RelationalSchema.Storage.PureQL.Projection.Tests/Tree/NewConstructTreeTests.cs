@@ -173,11 +173,12 @@ public sealed class NewConstructTreeTests
         );
     }
 
+    // left is checked and read apart, as the operand of a lifted operator.
     [Fact]
     public void NullIfEqualIsAConditionalOnEquality()
     {
         Assert.Equal(
-            "[items].Select(i => (i[price])).Select(row => (((row.Item1 == 0m) ? null : row.Item1)))",
+            "[items].Select(i => (i[price])).Select(row => ((((row.Item1 == null) || (row.Item1.Value == 0m)) ? null : (decimal?)row.Item1.Value)))",
             Tree(new NullIfEqualDecimalNullableProjection(Price, new LiteralInteger(0)))
         );
     }

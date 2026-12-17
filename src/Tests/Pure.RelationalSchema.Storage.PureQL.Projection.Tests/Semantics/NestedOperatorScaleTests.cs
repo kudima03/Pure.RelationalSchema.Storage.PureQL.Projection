@@ -36,15 +36,14 @@ public sealed class NestedOperatorScaleTests
         ("n", new LongColumnType())
     ).With(["1", "ab", "1"], ["2", "", ""], ["3", "xyz", "3"]);
 
-    [Theory(
-        Skip = "A lifted string operator or nullIfEqual over a nullable operand "
-            + "holds it twice, doubling the tree at every level. Issue #325"
-    )]
+    [Theory]
     [InlineData("concat", 18)]
     [InlineData("reverse", 18)]
     [InlineData("replaceRegex", 18)]
     [InlineData("nullIfEqual of strings", 18)]
     [InlineData("nullIfEqual of integers", 17)]
+    [InlineData("greatest of strings", 14)]
+    [InlineData("extractRegex", 18)]
     public void ChainOfNestedOperatorsIsFast(string chain, int levels)
     {
         Stopwatch watch = Stopwatch.StartNew();
@@ -60,10 +59,7 @@ public sealed class NestedOperatorScaleTests
 
     // From 6 to 12 levels a tree that grows linearly at most doubles; one
     // that doubles at every level grows 64 times.
-    [Theory(
-        Skip = "A lifted string operator or nullIfEqual over a nullable operand "
-            + "holds it twice, doubling the tree at every level. Issue #325"
-    )]
+    [Theory]
     [InlineData("concat")]
     [InlineData("concat of a non-null field")]
     [InlineData("reverse")]
@@ -72,6 +68,7 @@ public sealed class NestedOperatorScaleTests
     [InlineData("nullIfEqual of strings")]
     [InlineData("greatest of strings")]
     [InlineData("nullIfEqual of integers")]
+    [InlineData("upper of if")]
     public void TreeOfAChainOfNestedOperatorsGrowsLinearly(string chain)
     {
         int shorter = Nodes(Chain(chain, 6));
@@ -80,6 +77,28 @@ public sealed class NestedOperatorScaleTests
         Assert.True(
             longer <= 2 * shorter,
             $"The tree has {shorter} nodes at 6 levels and {longer} at 12."
+        );
+    }
+
+    // An operator over a chain checks it for null and reads its value apart,
+    // so it holds the chain once: six more levels of the chain add as many
+    // nodes to the operator over it as to the chain itself, not twice as
+    // many.
+    [Theory]
+    [InlineData("contains")]
+    [InlineData("startsWith")]
+    [InlineData("matchesRegex")]
+    [InlineData("greaterThan")]
+    [InlineData("extractRegex")]
+    public void OperatorOverAChainHoldsItOnce(string operation)
+    {
+        int chain = Nodes(Concat(new FieldStringNullable(T, "w"), 12))
+            - Nodes(Concat(new FieldStringNullable(T, "w"), 6));
+        int over = Nodes(Over(operation, 12)) - Nodes(Over(operation, 6));
+
+        Assert.True(
+            over < chain * 3 / 2,
+            $"Six levels add {chain} nodes to the chain and {over} to {operation}."
         );
     }
 
@@ -114,7 +133,8 @@ public sealed class NestedOperatorScaleTests
 
     // levels operators, each over the one before, over w or n: concat appends
     // "a", replaceRegex replaces "a" by "b", nullIfEqual compares with a value
-    // no row has, greatest with "a", coalesce with n, add adds 1.
+    // no row has, greatest with "a", coalesce with n, add adds 1, extractRegex
+    // takes the whole text.
     private static ExprProjection Chain(string chain, int levels)
     {
         return chain switch
@@ -127,6 +147,8 @@ public sealed class NestedOperatorScaleTests
             "nullIfEqual of strings" => NullIfEqualString(levels),
             "greatest of strings" => Greatest(levels),
             "nullIfEqual of integers" => NullIfEqualInteger(levels),
+            "extractRegex" => Extract(levels),
+            "upper of if" => UpperOfIf(levels),
             "add" => Add(levels),
             "abs" => Abs(levels),
             _ => Coalesce(levels),
@@ -204,6 +226,70 @@ public sealed class NestedOperatorScaleTests
         }
 
         return chain;
+    }
+
+    // extractRegex is null where nothing matches, so each level checks the
+    // result of the one below: the tree grows with the square of the length,
+    // never doubling.
+    private static ExtractRegexProjection Extract(int levels)
+    {
+        ExtractRegexProjection chain = new(
+            new FieldStringNullable(T, "w"),
+            new RegexPattern(new LiteralString(".+"))
+        );
+
+        for (int level = 1; level < levels; level++)
+        {
+            chain = new ExtractRegexProjection(
+                chain,
+                new RegexPattern(new LiteralString(".+"))
+            );
+        }
+
+        return chain;
+    }
+
+    // upper over if(id > 0, the level below, null): an if with a null branch
+    // is taken apart as a lifted operator is.
+    private static UpperStringNullableProjection UpperOfIf(int levels)
+    {
+        UpperStringNullableProjection chain = new(new FieldStringNullable(T, "w"));
+
+        for (int level = 1; level < levels; level++)
+        {
+            chain = new UpperStringNullableProjection(
+                new IfStringNullableProjection(
+                    chain,
+                    new LiteralStringNullable(),
+                    new GreaterThanDecimalProjection(
+                        new FieldInteger(T, "id"),
+                        new LiteralInteger(0)
+                    )
+                )
+            );
+        }
+
+        return chain;
+    }
+
+    // An operator over a chain of concat of the given length.
+    private static ExprProjection Over(string operation, int levels)
+    {
+        ConcatStringNullableProjection chain = Concat(
+            new FieldStringNullable(T, "w"),
+            levels
+        );
+        LiteralString a = new("a");
+        RegexPattern pattern = new(new LiteralString("a"));
+
+        return operation switch
+        {
+            "contains" => new ContainsProjection(chain, a),
+            "startsWith" => new StartsWithProjection(chain, a),
+            "matchesRegex" => new MatchesRegexProjection(chain, pattern),
+            "greaterThan" => new GreaterThanStringProjection(chain, a),
+            _ => new ExtractRegexProjection(chain, pattern),
+        };
     }
 
     private static NullIfEqualStringNullableProjection NullIfEqualString(int levels)

@@ -65,15 +65,25 @@ internal static class Logic
         return Extreme(node, scope, nameof(Math.Min));
     }
 
+    // left is checked and read apart (Typed.IsNull, Typed.ValueOf), as a
+    // lifted operator reads its operands, so it is held once whatever it
+    // holds, and a chain of nullIfEqual grows by one level at a time. right is
+    // evaluated also where left is null, unless that cannot fail: compared
+    // with itself, which is true, so the result is null there as well.
     public static Expression NullIfEqual(object node, Scope scope)
     {
         Type type = ValueTypes.Clr(((IOperator)node).Type);
         Expression left = scope.Compile(ModelNode.Child(node, "Left"));
+        Expression right = scope.Compile(ModelNode.Child(node, "Right"));
+        Expression missing = Typed.IsNull(left);
+        Expression value = Typed.ValueOf(left);
+        Expression equal = Comparison.Equal(value, right);
 
         return Expression.Condition(
-            Comparison.Equal(left, scope.Compile(ModelNode.Child(node, "Right"))),
+            Typed.Unfailing(right) ? Expression.OrElse(missing, equal)
+            : Expression.Condition(missing, Comparison.Equal(right, right), equal),
             Typed.Null(type),
-            Typed.As(left, type)
+            Typed.As(value, type)
         );
     }
 
