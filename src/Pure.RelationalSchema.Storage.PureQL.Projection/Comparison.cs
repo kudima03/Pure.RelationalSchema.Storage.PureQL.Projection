@@ -97,12 +97,41 @@ internal static class Comparison
             : type == typeof(bool?) ? Booleans(l, r, order)
             : Expression.MakeBinary(order, l, r);
 
-        return order is ExpressionType.GreaterThanOrEqual or ExpressionType.LessThanOrEqual
-            ? Expression.OrElse(
-                ordered,
-                Expression.AndAlso(Typed.IsNull(l), Typed.IsNull(r))
-            )
+        return (type == typeof(string) || type == typeof(bool?))
+            && WithNull(l, r, order) is Expression compared
+                ? compared
+            : order is ExpressionType.GreaterThanOrEqual or ExpressionType.LessThanOrEqual
+                ? Expression.OrElse(
+                    ordered,
+                    Expression.AndAlso(Typed.IsNull(l), Typed.IsNull(r))
+                )
             : ordered;
+    }
+
+    // A comparison of strings or booleans with a null literal, which is no
+    // lifted operator the simplifier reads: whether the other operand is
+    // null for >= and <=, false otherwise, once that operand is evaluated, as
+    // a comparison evaluates both; one that cannot fail need not be.
+    private static Expression? WithNull(
+        Expression left,
+        Expression right,
+        ExpressionType order
+    )
+    {
+        Expression? other =
+            left is ConstantExpression { Value: null } ? right
+            : right is ConstantExpression { Value: null } ? left
+            : null;
+
+        return other is null ? null
+            : order is ExpressionType.GreaterThanOrEqual or ExpressionType.LessThanOrEqual
+                ? Expression.Equal(other, Typed.Null(other.Type))
+            : Typed.Unfailing(other) ? Expression.Constant(false)
+            : Expression.Condition(
+                Expression.Equal(other, Typed.Null(other.Type)),
+                Expression.Constant(false),
+                Expression.Constant(false)
+            );
     }
 
     private static Expression Strings(
