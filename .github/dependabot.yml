@@ -6,6 +6,11 @@ updates:
     - "src/Tests/Pure.RelationalSchema.Storage.PureQL.Projection.Tests"
   schedule:
     interval: daily
+  groups:
+    dotnet-tools:
+      patterns:
+        - "dotnet-stryker"
+      group-by: dependency-name
 - package-ecosystem: "github-actions"
   directory: "/"
   schedule:
