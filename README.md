@@ -237,7 +237,7 @@ Built in, before any provider sees it:
 - constants fold (an operation that fails, like `1 / 0`, is kept and fails the query; two constant strings compare by code point; decimals fold exactly, as they are computed in memory; no `double` is computed), `true`/`false` fold out of conditions, lifting is dropped where a value cannot be null and an operation over a `null` literal is `null`;
 - `where` is split into its and-ed conditions, each moved to the scan of the source it reads (above the scan's `Select`; only the condition of a filtered table stands below it), or into the join that first sees every source it reads, unless an outer join may leave one of them without a row; a condition on a subquery source moves into the subquery (onto its `having` when it reads an aggregate), but never below a window function, a set operation or a recursion;
 - adjacent `Where`s merge, `Where(true)` and identity `Select`s are dropped, consecutive `Select`s are one, and pagination ends the query (only the result rows' `Select` follows it);
-- a repeated order key or one that is the same for every row is dropped, a `distinctBy` over every group key is dropped, and a subquery read only by `in` (without pagination) is neither ordered nor `distinctBy`-filtered.
+- a repeated order key or one that is the same for every row is dropped, a `distinctBy` over every group key is dropped, and a subquery read only by `in` (without pagination) is not ordered, and is not `distinctBy`-filtered when its `distinctBy` lists the column `in` reads (the rows it drops hold no value the kept rows do not). Any other `distinctBy` decides which rows the subquery has, so it is applied, and the subquery is then built as for a query that aggregates its rows.
 
 #### Shapes of specification 3.0.0
 
