@@ -8,9 +8,12 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // of its clocks: forward, back, across midnight, by any amount. The offset is
 // the one the time zone database gives, to the second: TimeZoneInfo's, and
 // where that would be rounded to a minute, the database's own (local mean
-// time and the few later offsets of seconds, TimeZoneSeconds). A local date
-// and time is carried as a DateTime whose ticks count from midnight of
-// 0001-01-01 on the local clock.
+// time and the few later offsets of seconds, TimeZoneSeconds). The exception
+// is an offset beyond 14 hours that is a whole number of minutes, which
+// TimeZoneInfo cuts to 14 hours and TimeZoneSeconds does not list
+// (Pacific/Guam and Pacific/Saipan before 1845, 14:21). A local date and time
+// is carried as a DateTime whose ticks count from midnight of 0001-01-01 on
+// the local clock.
 internal static class ZoneClock
 {
     // The name that reads an instant as no zone does: every function gives what
