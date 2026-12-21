@@ -25,7 +25,7 @@ internal sealed class CodePoints : IComparer<string>
         {
             if (left[i] != right[i])
             {
-                return Weight(left[i]).CompareTo(Weight(right[i]));
+                return Weight(left, i).CompareTo(Weight(right, i));
             }
         }
 
@@ -37,13 +37,22 @@ internal sealed class CodePoints : IComparer<string>
         return Compare(x, y);
     }
 
-    private static int Weight(char unit)
+    // A unit's place in code point order: the code point it is, or, in a
+    // pair of surrogates, its place above U+FFFF. Two strings differ first
+    // where their prefixes are equal, so the unit before it is the same in
+    // both, and a pair is ordered by its high surrogate, then by its low one.
+    // A surrogate that is not in a pair is a code point of its own (#310).
+    private static int Weight(string text, int index)
     {
-        return unit switch
-        {
-            >= '' => unit - 0x800,
-            >= '\uD800' => unit + 0x2000,
-            _ => unit,
-        };
+        return Paired(text, index) ? text[index] + 0x10000 : text[index];
+    }
+
+    private static bool Paired(string text, int index)
+    {
+        return char.IsHighSurrogate(text[index])
+            ? index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])
+            : char.IsLowSurrogate(text[index])
+                && index > 0
+                && char.IsHighSurrogate(text[index - 1]);
     }
 }

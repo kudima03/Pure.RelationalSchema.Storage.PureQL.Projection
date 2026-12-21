@@ -977,6 +977,97 @@ public sealed class StringOrderingEdgeTests
         );
     }
 
+    // A surrogate that is not in a pair is a code point of its own, as
+    // length and contains read it, so it sorts by that code point: below
+    // U+E000-U+FFFF and below every character beyond U+FFFF (#310).
+    [Fact]
+    public void ASurrogateWithoutItsPairSortsAsItsOwnCodePoint()
+    {
+        IStoredSchemaDataSet units = new InlineTable(
+            "t",
+            "units",
+            ("id", new LongColumnType()),
+            ("unit", new StringColumnType())
+        ).With(
+            ["1", Grin],
+            ["2", "\xDE00"],
+            ["3", Last],
+            ["4", "\xD800"],
+            ["5", Linear],
+            ["6", "\xDBFF"],
+            ["7", "\xD83E"],
+            ["8", Private],
+            ["9", "\xDFFF"]
+        );
+        PureQLProjection projection = new(
+            [units],
+            new MainPlainQueryWithoutPagination(
+                from: new FromEntity("t.units"),
+                select:
+                [
+                    new SelectItemProjection("id", new FieldInteger("t.units", "id")),
+                ],
+                orderBy:
+                [
+                    new OrderItemProjectionExpression(
+                        new FieldString("t.units", "unit")
+                    ),
+                ]
+            )
+        );
+
+        Assert.Equal(
+            ["4", "7", "6", "2", "9", "8", "3", "5", "1"],
+            ResultColumn.Texts(projection, "id")
+        );
+    }
+
+    // Where two strings first differ, the unit before is the same in both,
+    // so a high surrogate there is in a pair in one and alone in the other
+    // only by what follows it: the pair is a code point above U+FFFF, the
+    // lone one is its own code point below it (#310).
+    [Fact]
+    public void ASurrogateIsComparedAsPartOfAPairOnlyWhereItIsInOne()
+    {
+        Assert.Equal(
+            ["True", "True", "True", "True", "True", "True", "True", "True"],
+            Constants(
+                new LessThanStringProjection(
+                    new LiteralString("\xD800"),
+                    new LiteralString(Private)
+                ),
+                new LessThanStringProjection(
+                    new LiteralString("\xDE00"),
+                    new LiteralString(Grin)
+                ),
+                new GreaterThanStringProjection(
+                    new LiteralString(Linear),
+                    new LiteralString("\xDBFF")
+                ),
+                new LessThanStringProjection(
+                    new LiteralString("\xD83E"),
+                    new LiteralString(Grin)
+                ),
+                new LessThanStringProjection(
+                    new LiteralString("\xD83D"),
+                    new LiteralString(Grin)
+                ),
+                new LessThanStringProjection(
+                    new LiteralString("a\xD83D" + "b"),
+                    new LiteralString("a" + Grin)
+                ),
+                new GreaterThanStringProjection(
+                    new LiteralString("\xDE00\xDE00"),
+                    new LiteralString("\xDE00" + "a")
+                ),
+                new LessThanStringProjection(
+                    new LiteralString(Grin),
+                    new LiteralString("\U0001F601")
+                )
+            )
+        );
+    }
+
     private static BooleanRow Compared(
         string comparison,
         StringNullableRow left,
