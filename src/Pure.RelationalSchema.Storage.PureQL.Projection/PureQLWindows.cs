@@ -196,7 +196,7 @@ public static class PureQLWindows
                 }
             }
 
-            Dictionary<object, (BigInteger[] Sums, int[] Counts)> prefixes = [];
+            Dictionary<object, FrameSums> sums = [];
             RangeBounds<TPeer>? range = frame.IsRange
                 ? new RangeBounds<TPeer>(keys, frame)
                 : null;
@@ -215,7 +215,7 @@ public static class PureQLWindows
                 yield return result(
                     new PureQLWindow<TRow>(
                         sorted,
-                        prefixes,
+                        sums,
                         peerStart,
                         peerEnd,
                         dense,
