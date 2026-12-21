@@ -22,11 +22,11 @@ public sealed class PureQLWindow<TRow>
 
     private readonly int _last;
 
-    private readonly Dictionary<object, (BigInteger[] Sums, int[] Counts)> _prefixes;
+    private readonly Dictionary<object, FrameSums> _sums;
 
     internal PureQLWindow(
         TRow[] partition,
-        Dictionary<object, (BigInteger[] Sums, int[] Counts)> prefixes,
+        Dictionary<object, FrameSums> sums,
         int[] peerStart,
         int[] peerEnd,
         int[] dense,
@@ -36,7 +36,7 @@ public sealed class PureQLWindow<TRow>
     )
     {
         _partition = partition;
-        _prefixes = prefixes;
+        _sums = sums;
         _peerStart = peerStart;
         _peerEnd = peerEnd;
         _dense = dense;
@@ -109,14 +109,15 @@ public sealed class PureQLWindow<TRow>
 
     // The sums, the mean and a count over the frame that a run in memory
     // reads instead of folding the frame's rows for every row (LocalProvider):
-    // a frame is a run of the ordered partition, so its sum is the difference
-    // of two running sums of the partition, which are exact integers (a
-    // decimal scaled to 28 decimal places) computed once per partition and
+    // a frame is a run of the ordered partition, so its sum is read from the
+    // sums of runs of the partition (FrameSums), which are exact integers (a
+    // decimal scaled to 28 decimal places) kept once per partition and
     // aggregate. slot names the aggregate; predicate, when there is one,
-    // keeps the rows it is true for; null values are skipped.
+    // keeps the rows it is true for; null values are skipped. The selector
+    // and the predicate are evaluated for a row only once a frame holds it.
     internal long? Sum(object slot, Func<TRow, long?> selector, Func<TRow, bool>? predicate)
     {
-        return (long)Total(Prefixes(slot, row => selector(row), predicate));
+        return (long)Sums(slot, row => selector(row), predicate).Over(_first, _last).Sum;
     }
 
     internal decimal? Sum(
@@ -126,7 +127,7 @@ public sealed class PureQLWindow<TRow>
     )
     {
         return Exact.Rounded(
-            Total(Prefixes(slot, row => Scaled(selector(row)), predicate)),
+            Sums(slot, row => Scaled(selector(row)), predicate).Over(_first, _last).Sum,
             Exact.PowerOfTen(Exact.Digits)
         );
     }
@@ -137,38 +138,23 @@ public sealed class PureQLWindow<TRow>
         Func<TRow, bool>? predicate
     )
     {
-        (BigInteger[] Sums, int[] Counts) prefixes = Prefixes(
-            slot,
-            row => Scaled(selector(row)),
-            predicate
-        );
-        int count = prefixes.Counts[_last + 1] - prefixes.Counts[_first];
+        (BigInteger sum, int count) = Sums(slot, row => Scaled(selector(row)), predicate)
+            .Over(_first, _last);
 
         return count == 0
             ? null
-            : Exact.Rounded(Total(prefixes), Exact.PowerOfTen(Exact.Digits) * count);
+            : Exact.Rounded(sum, Exact.PowerOfTen(Exact.Digits) * count);
     }
 
     internal long Count(object slot, Func<TRow, bool> predicate)
     {
-        (BigInteger[] Sums, int[] Counts) prefixes = Prefixes(
-            slot,
-            row => BigInteger.Zero,
-            predicate
-        );
-
-        return prefixes.Counts[_last + 1] - prefixes.Counts[_first];
+        return Sums(slot, row => BigInteger.Zero, predicate).Over(_first, _last).Count;
     }
 
     // The number of rows of the frame.
     internal long Count()
     {
         return _last - _first + 1L;
-    }
-
-    private BigInteger Total((BigInteger[] Sums, int[] Counts) prefixes)
-    {
-        return prefixes.Sums[_last + 1] - prefixes.Sums[_first];
     }
 
     private static BigInteger? Scaled(decimal? value)
@@ -182,33 +168,26 @@ public sealed class PureQLWindow<TRow>
         return mantissa * Exact.PowerOfTen(Exact.Digits - scale);
     }
 
-    // The running sums and counts of the non-null values of the rows the
-    // predicate keeps, over the ordered partition: item i covers the rows
-    // before row i.
-    private (BigInteger[] Sums, int[] Counts) Prefixes(
+    // The sums of the non-null values of the rows the predicate keeps, over
+    // the ordered partition, for the aggregate the slot names.
+    private FrameSums Sums(
         object slot,
         Func<TRow, BigInteger?> value,
         Func<TRow, bool>? predicate
     )
     {
-        if (!_prefixes.TryGetValue(slot, out (BigInteger[] Sums, int[] Counts) prefixes))
+        if (!_sums.TryGetValue(slot, out FrameSums? sums))
         {
-            prefixes = (new BigInteger[_partition.Length + 1], new int[_partition.Length + 1]);
-
-            for (int i = 0; i < _partition.Length; i++)
-            {
-                BigInteger? counted =
+            sums = new FrameSums(
+                _partition.Length,
+                i =>
                     predicate is null || predicate(_partition[i])
                         ? value(_partition[i])
-                        : null;
-
-                prefixes.Sums[i + 1] = prefixes.Sums[i] + (counted ?? BigInteger.Zero);
-                prefixes.Counts[i + 1] = prefixes.Counts[i] + (counted is null ? 0 : 1);
-            }
-
-            _prefixes[slot] = prefixes;
+                        : null
+            );
+            _sums[slot] = sums;
         }
 
-        return prefixes;
+        return sums;
     }
 }

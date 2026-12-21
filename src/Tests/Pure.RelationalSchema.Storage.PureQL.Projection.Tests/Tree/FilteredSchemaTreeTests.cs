@@ -227,7 +227,7 @@ public sealed class FilteredSchemaTreeTests
         );
 
         Assert.All(Roots.In(projection.Expression), table =>
-            Assert.Contains(table, schema.Values)
+            Assert.Contains(schema.Values, value => ReferenceEquals(value, table))
         );
         Assert.NotEmpty(Roots.In(projection.Expression));
     }

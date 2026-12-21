@@ -19,7 +19,8 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // name to Pure parameters (see ParameterValues); reading one that is not
 // bound fails the query. A date, time or datetime parameter bound to date
 // math, such as now-10d, has its value at the instant each run starts, read
-// from the clock (TimeProvider.System unless one is given).
+// from the clock (TimeProvider.System unless one is given). A projection has
+// no equality: Equals and GetHashCode throw NotSupportedException.
 public sealed record PureQLProjection : IStoredTableDataSet
 {
     private readonly Execution _execution;
@@ -129,6 +130,16 @@ public sealed record PureQLProjection : IStoredTableDataSet
     public IEnumerator<IRow> GetEnumerator()
     {
         return _rows.GetEnumerator();
+    }
+
+    public bool Equals(PureQLProjection? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
     }
 
     IEnumerator IEnumerable.GetEnumerator()

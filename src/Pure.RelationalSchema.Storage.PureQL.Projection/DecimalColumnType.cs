@@ -11,4 +11,14 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 internal sealed record DecimalColumnType : IColumnType
 {
     public IString Name { get; } = new Primitives.String.String("decimal");
+
+    public bool Equals(DecimalColumnType? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
 }

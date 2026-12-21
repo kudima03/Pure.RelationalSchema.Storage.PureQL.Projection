@@ -65,6 +65,17 @@ public sealed class DateMathParameterTests
     [InlineData("date", "now-2147483647y")]
     [InlineData("date", "now-3000000d")]
     [InlineData("datetime", "now+2147483647d")]
+    [InlineData("date", "now+7974y")]
+    [InlineData("date", "now+2147483648d")]
+    [InlineData("date", "now-2147483649d")]
+    [InlineData("date", "now+3000000000M")]
+    [InlineData("date", "now+768614336404564651y")]
+    [InlineData("datetime", "now+9223372036854775807s")]
+    [InlineData("datetime", "now-9223372036854775808s")]
+    [InlineData("datetime", "now+90000000000h")]
+    [InlineData("datetime", "now+9999999999999d")]
+    [InlineData("datetime", "now+9223372036854775808s")]
+    [InlineData("time", "now+9223372036854775808h")]
     public void DateMathOutOfRangeIsRejectedWhenTheProjectionIsBuilt(
         string type,
         string dateMath

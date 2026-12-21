@@ -66,6 +66,16 @@ public sealed class FilteredSchemaApiTests
         Assert.Null(value);
     }
 
+    // The indexer is that of Pure.Collections.Generic's dictionary.
+    [Fact]
+    public void UnknownTableReadByTheIndexerIsAKeyNotFoundException()
+    {
+        PureQLFilteredSchemaDataSet filtered = Staff.Filtered(Staff.Schema());
+        ITable unknown = new Table.Table(new String("nobody"), [], []);
+
+        _ = Assert.Throws<KeyNotFoundException>(() => filtered[unknown]);
+    }
+
     // "matched by TableHash": an equal table of another dataset is found.
     [Fact]
     public void TableOfAnEqualSchemaIsFoundByItsHash()

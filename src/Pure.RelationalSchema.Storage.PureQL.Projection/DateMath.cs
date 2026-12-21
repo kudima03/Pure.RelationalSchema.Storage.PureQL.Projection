@@ -13,7 +13,8 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // months move it by calendar months together, the day clamped to the end of a
 // shorter month, then the days, hours, minutes and seconds are added; a date is
 // the UTC date of the result and a time its UTC time of day, wrapping around
-// midnight.
+// midnight. Every amount is a 64-bit integer, as the parameters write it; only
+// the value has to be in the years 0001 to 9999.
 internal sealed partial class DateMath
 {
     private const string Now = "now";
@@ -22,9 +23,9 @@ internal sealed partial class DateMath
 
     private readonly string _type;
 
-    private readonly int[] _amounts;
+    private readonly long[] _amounts;
 
-    private DateMath(string type, int[] amounts)
+    private DateMath(string type, long[] amounts)
     {
         _type = type;
         _amounts = amounts;
@@ -40,7 +41,7 @@ internal sealed partial class DateMath
 
     // The date math of a value Is says is date math. Throws FormatException
     // when it is not well formed for the type, and OverflowException when an
-    // amount is above 2147483647.
+    // amount is outside a 64-bit integer.
     public static DateMath Parse(string type, string text)
     {
         Match match = Expression().Match(text);
@@ -50,7 +51,7 @@ internal sealed partial class DateMath
             "time" => "hms",
             _ => Units,
         };
-        int[] amounts = new int[Units.Length];
+        long[] amounts = new long[Units.Length];
         int last = -1;
         char? sign = null;
 
@@ -70,12 +71,13 @@ internal sealed partial class DateMath
                 throw Invalid(text, type);
             }
 
-            int amount = int.Parse(
-                match.Groups["amount"].Captures[i].Value,
-                NumberStyles.None,
+            // The sign is read with the digits: -9223372036854775808 is a
+            // 64-bit integer, its digits alone are not.
+            amounts[position] = long.Parse(
+                part + match.Groups["amount"].Captures[i].Value,
+                NumberStyles.AllowLeadingSign,
                 CultureInfo.InvariantCulture
             );
-            amounts[position] = part == '-' ? -amount : amount;
             last = position;
             sign = part;
         }
@@ -98,11 +100,11 @@ internal sealed partial class DateMath
             "date" => DateOnly
                 .FromDateTime(instant)
                 .AddMonths(Months())
-                .AddDays(_amounts[2]),
+                .AddDays(Days()),
             "time" => TimeOnly.FromDateTime(instant).Add(TimeSpan.FromTicks(DayTicks())),
             _ => instant
                 .AddMonths(Months())
-                .AddDays(_amounts[2])
+                .AddDays(Days())
                 .AddHours(_amounts[3])
                 .AddMinutes(_amounts[4])
                 .AddSeconds(_amounts[5]),
@@ -117,9 +119,15 @@ internal sealed partial class DateMath
         return new FormatException($"'{text}' is not date math of a {type}.");
     }
 
+    // The calendar months, which fit an int wherever the value is in range.
     private int Months()
     {
-        return checked((12 * _amounts[0]) + _amounts[1]);
+        return checked((int)((12 * _amounts[0]) + _amounts[1]));
+    }
+
+    private int Days()
+    {
+        return checked((int)_amounts[2]);
     }
 
     // The hours, minutes and seconds within a day, as ticks: a time wraps
