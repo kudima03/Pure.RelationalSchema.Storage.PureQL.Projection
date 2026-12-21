@@ -6,6 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** depends on `Pure.Primitives` 4.1.0, `Pure.RelationalSchema`
+  3.0.0, `Pure.RelationalSchema.HashCodes` 4.0.0,
+  `Pure.RelationalSchema.Storage` 0.1.0-preview.9.0.0 and
+  `Pure.Collections.Generic` 0.1.0-preview.4.0.0. Their values throw
+  `NotSupportedException` from `Equals`, and the table hashes (`TableHash`)
+  that match the conditions of a `PureQLFilteredSchemaDataSet` to its tables
+  have new values: a table hash computed with an earlier
+  `Pure.RelationalSchema.HashCodes` and persisted must be recomputed.
+- **Breaking:** `Equals` of `PureQLProjection` and
+  `PureQLFilteredSchemaDataSet` throws `NotSupportedException`, also for the
+  same instance, as `GetHashCode` already did; so do `Equals` and
+  `GetHashCode` of a projection's `TableSchema` and of the column type of a
+  `decimal` result column. Before, `Equals` returned `true` for the same
+  instance and, for a filtered dataset, threw for another one. Compare them
+  with `ReferenceEquals`.
+- **Breaking:** the indexer of `PureQLFilteredSchemaDataSet` throws
+  `KeyNotFoundException` for a table the origin does not have, where it
+  threw `NotSupportedException`.
+
+### Fixed
+
+- A `decimal` range frame took in a key just beyond its distance when
+  `key - distance` needs more than 28 digits: the bound was rounded to 28
+  digits, onto that key. With the distance `0.7499999999999999999999999999`,
+  the window of the key `2.25` held the rows of `1.5`. The bound is now
+  exact (#293).
+- A surrogate without its pair sorted after U+E000-U+FFFF and after the
+  characters beyond U+FFFF, in `orderBy`, comparisons, `min` / `max`,
+  `greatest` / `least`, `mode` and `percentileDiscrete`. It is now ordered
+  as the code point it is, as `length` and `contains` already read it
+  (#310).
+- Date math with an amount beyond 32 bits, such as `now+3000000000s`, which
+  `DateTimeOffsetParameter(new Long(3_000_000_000))` writes, failed as out of
+  range although its instant is in 2121. Every amount is now a 64-bit
+  integer; only the value has to be in the years 0001 to 9999
+  (Pure.RelationalSchema.Storage.PureQL.Projection.Parameters#26).
+- A `sum`, `average` or `count` over a window frame evaluated its operand
+  and its condition for every row of the partition once one row read it, so
+  an error in a row that no evaluated frame holds, such as a row whose own
+  window `if` never reaches, failed the query. Only the rows of the frames
+  that are evaluated are now evaluated, each once (#303).
+
 ## [0.1.0-preview.7.1.3] — 2026-12-17
 
 ### Fixed
