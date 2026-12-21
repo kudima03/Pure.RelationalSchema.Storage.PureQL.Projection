@@ -323,7 +323,7 @@ public static class PureQLWindows
             {
                 int middle = low + ((high - low) / 2);
 
-                if (sign * _keys[middle]!.CompareTo(bound) < 0)
+                if (sign * Compared(_keys[middle]!, bound) < 0)
                 {
                     low = middle + 1;
                 }
@@ -347,7 +347,7 @@ public static class PureQLWindows
             {
                 int middle = low + ((high - low + 1) / 2);
 
-                if (sign * _keys[middle]!.CompareTo(bound) > 0)
+                if (sign * Compared(_keys[middle]!, bound) > 0)
                 {
                     high = middle - 1;
                 }
@@ -360,9 +360,17 @@ public static class PureQLWindows
             return low;
         }
 
+        // The order of a key and a bound, which for a decimal key is exact.
+        private static int Compared(IComparable key, IComparable bound)
+        {
+            return bound is DecimalBound exact
+                ? -exact.CompareTo(key)
+                : key.CompareTo(bound);
+        }
+
         // The key moved by a distance towards greater (direction 1) or
         // smaller values; null when the distance is "all" or the bound is
-        // outside the type.
+        // outside the type. A decimal key moved is not rounded (DecimalBound).
         private static IComparable? Moved(
             IComparable key,
             decimal? distance,
@@ -380,7 +388,7 @@ public static class PureQLWindows
                 return key switch
                 {
                     long number => checked(number + (direction * (long)amount)),
-                    decimal number => Exact.Add(number, direction * amount),
+                    decimal number => new DecimalBound(number, direction * amount),
                     DateOnly date => unit == PureQLRangeUnit.Months
                         ? date.AddMonths(checked(direction * (int)amount))
                         : date.AddDays(checked(direction * (int)amount)),
@@ -407,6 +415,38 @@ public static class PureQLWindows
             {
                 return null;
             }
+        }
+    }
+
+    // A decimal key moved by a distance, exactly: the bound may need more
+    // than the 28 digits of a decimal, and rounding it to 28 could move it
+    // onto a key beyond the distance, which the window would then take in.
+    // A distance is never computed into a value (#293).
+    private sealed class DecimalBound : IComparable
+    {
+        private readonly BigInteger _mantissa;
+
+        private readonly int _scale;
+
+        public DecimalBound(decimal key, decimal distance)
+        {
+            (BigInteger keyMantissa, int keyScale) = Exact.Parts(key);
+            (BigInteger distanceMantissa, int distanceScale) = Exact.Parts(distance);
+            _scale = Math.Max(keyScale, distanceScale);
+            _mantissa =
+                (keyMantissa * Exact.PowerOfTen(_scale - keyScale))
+                + (distanceMantissa * Exact.PowerOfTen(_scale - distanceScale));
+        }
+
+        // The order of the bound and a decimal key.
+        public int CompareTo(object? obj)
+        {
+            (BigInteger mantissa, int scale) = Exact.Parts((decimal)obj!);
+            int common = Math.Max(scale, _scale);
+
+            return (_mantissa * Exact.PowerOfTen(common - _scale)).CompareTo(
+                mantissa * Exact.PowerOfTen(common - scale)
+            );
         }
     }
 }

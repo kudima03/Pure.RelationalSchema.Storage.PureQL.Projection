@@ -464,10 +464,7 @@ public sealed class WindowRangeTests
     // is 1.5000000000000000000000000001, so the rows of 1.5 are outside;
     // 1.5 + 0.7499999999999999999999999999 is 2.2499999999999999999999999999,
     // so the row of 2.25 is outside.
-    [Fact(
-        Skip = "Bug #293: a decimal range bound key -/+ distance is rounded to 28 "
-            + "digits onto the next key, which the window then takes in"
-    )]
+    [Fact]
     public void DecimalPrecedingJustBelowAKeyLeavesThatKeyOutside()
     {
         Assert.Equal(
@@ -476,10 +473,7 @@ public sealed class WindowRangeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug #293: a decimal range bound key -/+ distance is rounded to 28 "
-            + "digits onto the next key, which the window then takes in"
-    )]
+    [Fact]
     public void DecimalFollowingJustBelowAKeyLeavesThatKeyOutside()
     {
         Assert.Equal(
@@ -488,10 +482,7 @@ public sealed class WindowRangeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug #293: a decimal range bound key -/+ distance is rounded to 28 "
-            + "digits onto the next key, which the window then takes in"
-    )]
+    [Fact]
     public void DecimalDescendingPrecedingJustBelowAKeyLeavesThatKeyOutside()
     {
         Assert.Equal(
@@ -503,10 +494,7 @@ public sealed class WindowRangeTests
         );
     }
 
-    [Fact(
-        Skip = "Bug #293: a decimal range bound key -/+ distance is rounded to 28 "
-            + "digits onto the next key, which the window then takes in"
-    )]
+    [Fact]
     public void DecimalParameterDistanceJustBelowAKeyLeavesThatKeyOutside()
     {
         Assert.Equal(
