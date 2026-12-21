@@ -161,29 +161,18 @@ public sealed class ParameterEdgeTests
     }
 
     // The three spellings a Pure parameter writes that are not the
-    // literal's: its Value is the text a stored cell holds.
-    [Theory(
-        Skip = "Contract (issue #291, item 3): spec says a parameter value is written "
-            + "exactly like a literal; a Pure parameter's Value is cell text "
-            + "(Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions), "
-            + "which writes True/False, a datetime in UTC without Z and a seventh "
-            + "digit of a second, so the library still reads those three spellings"
-    )]
-    [InlineData("datetime", "2024-01-01T00:00:00")]
-    [InlineData("datetime", "2024-01-01T00:00:00.1234567Z")]
-    [InlineData("time", "18:30:00.1234567")]
-    [InlineData("boolean", "True")]
-    public void ParameterValueWrittenAsAStoredCellHoldsItIsRejected(
-        string type,
-        string text
-    )
-    {
-        _ = Assert.Throws<ArgumentException>(() => Selected(Param(type), type, text));
-    }
-
-    // Until then they are read as the value they spell.
+    // literal's (True / False, a datetime without Z, a seventh digit of a
+    // second) are read as the value they spell: its Value is the text a
+    // stored cell holds, by the contract of
+    // Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions
+    // (issue #291).
     [Theory]
     [InlineData("datetime", "2024-01-01T00:00:00", "2024-01-01T00:00:00Z")]
+    [InlineData(
+        "datetime",
+        "2024-01-01T00:00:00.1234567Z",
+        "2024-01-01T00:00:00.1234567Z"
+    )]
     [InlineData("time", "18:30:00.1234567", "18:30:00.1234567")]
     [InlineData("boolean", "True", "True")]
     [InlineData("boolean", "false", "False")]
