@@ -1,5 +1,7 @@
+using Pure.Primitives.Number;
 using Pure.RelationalSchema.ColumnType;
 using Pure.RelationalSchema.Storage.Abstractions;
+using Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Parameter;
 using Pure.RelationalSchema.Storage.PureQL.Projection.Tests.Data;
 using PureQL.CSharp.Model;
 using PureQL.CSharp.Model.Fields;
@@ -55,6 +57,7 @@ public sealed class DateMathParameterTests
     [InlineData("2024-01-31T12:00:00Z", "now+1y+1M", "2025-02-28")]
     [InlineData("2024-02-29T12:00:00Z", "now+1y+1M", "2025-03-29")]
     [InlineData("2026-10-29T23:30:00-02:00", "now", "2026-10-30")]
+    [InlineData(Thursday, "now+7973y", "9999-10-29")]
     public void DateIsTheUtcDateOfNowMovedByTheParts(
         string now,
         string dateMath,
@@ -80,6 +83,9 @@ public sealed class DateMathParameterTests
     [InlineData("now+1441m", "08:31:15.123456")]
     [InlineData("now-86401s", "08:30:14.123456")]
     [InlineData("now+1h+29m+45s", "10:00:00.123456")]
+    [InlineData("now+3000000000s", "13:50:15.123456")]
+    [InlineData("now-9223372036854775808s", "17:00:07.123456")]
+    [InlineData("now+9223372036854775807h", "15:30:15.123456")]
     public void TimeIsTheUtcTimeOfDayOfNowWrappingAroundMidnight(
         string dateMath,
         string time
@@ -102,6 +108,9 @@ public sealed class DateMathParameterTests
     [InlineData("now-1M-1d-1h-1m-1s", "2026-09-28T07:29:14.123456Z")]
     [InlineData("now-1y", "2025-10-29T08:30:15.123456Z")]
     [InlineData("now-9h", "2026-10-28T23:30:15.123456Z")]
+    [InlineData("now+3000000000s", "2121-11-22T13:50:15.123456Z")]
+    [InlineData("now-3000000000s", "1931-10-06T03:10:15.123456Z")]
+    [InlineData("now+4000000000m", "9632-02-15T03:10:15.123456Z")]
     public void DatetimeIsTheUtcInstantOfNowMovedByTheParts(
         string dateMath,
         string datetime
@@ -114,6 +123,23 @@ public sealed class DateMathParameterTests
         );
 
         Assert.Equal([datetime], ResultColumn.Texts(projection, "v"));
+    }
+
+    // Every part of the offset parameters is a 64-bit amount: only the value
+    // has to be in the years 0001 to 9999.
+    [Fact]
+    public void OffsetParameterOfMoreSecondsThanA32BitAmountHoldsIsItsInstant()
+    {
+        PureQLProjection projection = Selecting(
+            FixedClock.At(Thursday),
+            new DateTimeOffsetParameter(new Long(3_000_000_000)),
+            new SelectItemProjection("v", new ParamDatetime("v"))
+        );
+
+        Assert.Equal(
+            ["2121-11-22T13:50:15.123456Z"],
+            ResultColumn.Texts(projection, "v")
+        );
     }
 
     [Fact]
