@@ -36,7 +36,8 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection;
 // that names no column or declares another type than its column holds, a
 // read of a parameter, a group key or a subquery column) when that table is
 // read: when a projection that reads it is built, or the table is
-// enumerated. A table is never read unfiltered.
+// enumerated. A table is never read unfiltered. A dataset has no equality:
+// Equals and GetHashCode throw NotSupportedException.
 public sealed record PureQLFilteredSchemaDataSet : IStoredSchemaDataSet
 {
     private readonly IStoredSchemaDataSet _origin;
@@ -97,6 +98,16 @@ public sealed record PureQLFilteredSchemaDataSet : IStoredSchemaDataSet
     public IEnumerator<KeyValuePair<ITable, IStoredTableDataSet>> GetEnumerator()
     {
         return _tables.GetEnumerator();
+    }
+
+    public bool Equals(PureQLFilteredSchemaDataSet? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
     }
 
     IEnumerator IEnumerable.GetEnumerator()

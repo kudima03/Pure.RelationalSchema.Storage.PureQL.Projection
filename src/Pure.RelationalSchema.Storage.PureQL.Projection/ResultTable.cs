@@ -28,4 +28,14 @@ internal sealed record ResultTable : ITable
     public IEnumerable<IColumn> Columns { get; }
 
     public IEnumerable<IIndex> Indexes { get; } = [];
+
+    public bool Equals(ResultTable? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
 }
